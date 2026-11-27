@@ -237,7 +237,9 @@ function greedyChange(prev: string[], playerIds: string[], onCourt: number, subs
   const needsTime = (a: string, b: string) =>
     count.get(a)! - count.get(b)! || streak.get(a)! - streak.get(b)! || prio.get(a)! - prio.get(b)!;
   const stay = prev.filter(id => prio.has(id));
-  const bench = playerIds.filter(id => !stay.includes(id)).sort(needsTime);
+  // Longest on the bench comes on first (streak < 0 = shifts in a row on the bench), then who needs time.
+  const bench = playerIds.filter(id => !stay.includes(id))
+    .sort((a, b) => streak.get(a)! - streak.get(b)! || needsTime(a, b));
   const k = Math.min(subs, stay.length, bench.length);
   const out = [...stay].sort(offOrder(streak, count, prio)).slice(0, k);
   const keepers = stay.filter(id => !out.includes(id));
@@ -289,23 +291,12 @@ function bestFixedChange(prev: string[], playerIds: string[], onCourt: number, s
     return unevenness(c, playerIds) + Math.max(0, ...playerIds.map(id => -st.get(id)!)) * 0.001;
   };
 
-  // Only the players who have been on court the longest may go off. Those strictly longer than the
-  // k-th longest must go; ties at that length are chosen by what keeps minutes most even.
-  const byStint = [...stay].sort((a, b) => streak.get(b)! - streak.get(a)!);
-  const cut = k > 0 ? streak.get(byStint[k - 1])! : Infinity;
-  const mustGo = stay.filter(id => streak.get(id)! > cut);
-  const tied = stay.filter(id => streak.get(id)! === cut);
-  const outOptions = combos(tied, k - mustGo.length).map(t => [...mustGo, ...t]);
-
+  // Same rules as the search: longest on court go off, longest on the bench come on.
   let best = greedy;
   let bestScore = score(greedy);
-  for (const out of outOptions) {
-    const keepers = stay.filter(id => !out.includes(id));
-    for (const inn of combos(bench, need)) {
-      const pick = [...keepers, ...inn];
-      const sc = score(pick);
-      if (sc < bestScore - 1e-9) { best = pick; bestScore = sc; }
-    }
+  for (const pick of allowedChanges(prev, playerIds, onCourt, subs, streak, prio)) {
+    const sc = score(pick);
+    if (sc < bestScore - 1e-9) { best = pick; bestScore = sc; }
   }
   return best;
 }
@@ -322,11 +313,17 @@ function allowedChanges(prev: string[], playerIds: string[], onCourt: number, su
   const cut = k > 0 ? streak.get(byStint[k - 1])! : Infinity;
   const mustGo = stay.filter(id => streak.get(id)! > cut);
   const tied = stay.filter(id => streak.get(id)! === cut);
+  // Likewise only the players who have been on the bench the longest may come on.
+  const byWait = [...bench].sort((a, b) => streak.get(a)! - streak.get(b)!);
+  const waitCut = need > 0 ? streak.get(byWait[need - 1])! : -Infinity;
+  const mustCome = bench.filter(id => streak.get(id)! < waitCut);
+  const tiedIn = bench.filter(id => streak.get(id)! === waitCut);
+  const inOptions = combos(tiedIn, need - mustCome.length).map(t => [...mustCome, ...t]);
   const out: string[][] = [];
   for (const t of combos(tied, k - mustGo.length)) {
     const off = [...mustGo, ...t];
     const keepers = stay.filter(id => !off.includes(id));
-    for (const inn of combos(bench, need)) out.push([...keepers, ...inn]);
+    for (const inn of inOptions) out.push([...keepers, ...inn]);
   }
   return out;
 }
@@ -339,7 +336,7 @@ function allowedChanges(prev: string[], playerIds: string[], onCourt: number, su
 function beamFixedPlan(prev: string[], playerIds: string[], onCourt: number, subs: number, remaining: number,
   count: Counts, streak: Counts, prio: Map<string, number>): string[][] | null {
   // Keep the search phone-fast: a narrower beam for long plans / big squads.
-  const width = remaining * playerIds.length > 200 ? 6 : 16;
+  const width = remaining * playerIds.length > 200 ? 24 : 64;
   type State = { shifts: string[][]; c: Counts; st: Counts; last: string[]; score: number };
   const rollout = (c0: Counts, st0: Counts, last: string[], left: number) => {
     const c = new Map(c0);

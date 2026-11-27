@@ -139,17 +139,40 @@ describe('fixed number of changes per shift', () => {
     return bad;
   };
 
-  it('always takes off the players who have been on court the longest', () => {
+  /** Was anyone brought on while someone who had waited longer stayed on the bench? */
+  const inNotLongest = (plan: { shifts: string[][] }, all: string[]) => {
+    let bad = 0;
+    for (let i = 1; i < plan.shifts.length; i++) {
+      const prev = plan.shifts[i - 1];
+      const wait = (id: string) => { let n = 0; for (let j = i - 1; j >= 0 && !plan.shifts[j].includes(id); j--) n++; return n; };
+      const came = plan.shifts[i].filter(id => !prev.includes(id));
+      const left = all.filter(id => !prev.includes(id) && !plan.shifts[i].includes(id));
+      if (came.length && left.length && Math.min(...came.map(wait)) < Math.max(...left.map(wait))) bad++;
+    }
+    return bad;
+  };
+
+  it('always takes off the longest on court and brings on the longest on the bench', () => {
     for (const k of [1, 2, 3]) for (const spp of [2, 3]) for (const n of [6, 7, 8, 9, 10, 11, 12]) {
-      expect(offNotLongest(generatePlan({ playerIds: ids(n), shape: shapeK(k, spp) }))).toBe(0);
+      const plan = generatePlan({ playerIds: ids(n), shape: shapeK(k, spp) });
+      expect(offNotLongest(plan)).toBe(0);
+      expect(inNotLongest(plan, ids(n))).toBe(0);
     }
   });
 
-  it('reaches the most even minutes possible under that rule (checked by exhaustive search)', () => {
-    // 4 periods × 2 shifts, 2 changes: best possible spread per squad size.
-    const best: Record<number, number> = { 6: 1, 7: 1, 8: 0, 9: 1, 10: 2, 11: 1, 12: 1 };
-    for (const [n, spread] of Object.entries(best)) {
-      expect(planSpread(generatePlan({ playerIds: ids(+n), shape: shapeK(2) }), ids(+n))).toBe(spread);
+  it('reaches the most even minutes possible under those rules (checked by exhaustive search)', () => {
+    // Best possible spread (in shifts) per squad size, found by exhaustive search.
+    const best: Record<string, Record<number, number>> = {
+      '2x2': { 6: 1, 7: 1, 8: 0, 9: 1, 10: 2, 11: 3, 12: 2 },
+      '2x3': { 6: 1, 7: 1, 8: 0, 9: 1, 10: 0, 11: 1, 12: 1 },
+      '3x2': { 6: 0, 7: 1, 8: 1, 9: 2, 10: 0, 11: 1, 12: 0 },
+      '3x3': { 6: 0, 7: 1, 8: 1, 9: 1, 10: 0, 11: 1, 12: 0 },
+    };
+    for (const [key, table] of Object.entries(best)) {
+      const [spp, k] = key.split('x').map(Number);
+      for (const [n, spread] of Object.entries(table)) {
+        expect([key, +n, planSpread(generatePlan({ playerIds: ids(+n), shape: shapeK(k, spp) }), ids(+n))]).toEqual([key, +n, spread]);
+      }
     }
   });
 
