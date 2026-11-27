@@ -427,6 +427,9 @@ export function replanRest(game: Game, lockThrough = -1): Game {
     keep,
     // Shifts before `from` are already counted in the minutes played.
     playedShifts,
+    // Who has been on (or off) the longest, from the real clocks: the stint so far plus what is
+    // left of the current shift. Only when re-planning straight after the shift in progress.
+    ...(from === shift.index + 1 && game.status !== 'ready' ? { streaks: liveStreaks(game, (shift.nextMs - t), unit) } : {}),
   });
   return planToCourt({ ...game, plan: { ...plan, shifts: next.shifts } });
 }
@@ -523,4 +526,35 @@ export function switchNow(game: Game): Game {
   const m = plan.shifts.length - target;
   for (let j = 0; j < m; j++) starts[target + j] = t + ((end - t) * j) / m;
   return { ...g, lastSubAtMs: t, plan: { ...plan, starts } };
+}
+
+/** Is swapping `outId` off for `inId` one of the changes the plan wants right now? */
+export function isPlannedSwap(game: Game, outId: string, inId: string): boolean {
+  const shift = currentShift(game);
+  if (!game.plan || !shift) return false;
+  const target = plannedCourt(game, shift.index);
+  return target.includes(inId) && !target.includes(outId);
+}
+
+/**
+ * The coach changed the court by hand (a swap that isn't the plan's, ×, undo…). During play the
+ * plan follows reality: the current shift becomes what is on court and every later, unlocked shift
+ * is re-planned from the minutes actually played. Before tip-off the lineup already syncs itself.
+ */
+export function followManualChange(game: Game): Game {
+  const plan = game.plan;
+  const shift = currentShift(game);
+  if (!plan || !shift || game.status === 'ready' || game.status === 'finished') return game;
+  const shifts = plan.shifts.map((s, i) => (i === shift.index ? [...game.onCourt] : s));
+  return replanRest({ ...game, plan: { ...plan, shifts } }, shift.index);
+}
+
+/** Current stints from the game clocks, in shifts of length `unit` (> 0 on court, < 0 on the bench). */
+function liveStreaks(game: Game, leftMs: number, unit: number): Record<string, number> {
+  const out: Record<string, number> = {};
+  for (const id of game.available) {
+    const ms = (game.clocks[id]?.stintMs ?? 0) + leftMs;
+    out[id] = (game.onCourt.includes(id) ? 1 : -1) * Math.max(ms / unit, 0.001);
+  }
+  return out;
 }

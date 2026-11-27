@@ -57,6 +57,12 @@ export function generatePlan(args: {
   fromShift?: number;
   keep?: RotationPlan;
   playedShifts?: Record<string, number>;
+  /**
+   * Current stint per player at `fromShift`, in shifts (> 0 on court, < 0 on the bench). During a
+   * game this comes from the real clocks, so someone who came on mid-shift counts as on court for
+   * less time than those who started it. Missing = worked out from the kept shifts.
+   */
+  streaks?: Record<string, number>;
 }): RotationPlan {
   const { playerIds, shape } = args;
   const total = shiftCount(shape);
@@ -82,6 +88,7 @@ export function generatePlan(args: {
       streak.set(id, s);
     }
   }
+  if (args.streaks) for (const [id, v] of Object.entries(args.streaks)) if (streak.has(id) && v !== 0) streak.set(id, v);
 
   const subs = Math.max(0, Math.round(shape.subsPerShift ?? 0));
   // Who should play next: fewest shifts so far, then longest on the bench, then priority.

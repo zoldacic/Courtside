@@ -241,6 +241,7 @@ export const en = {
   'plan.shuffle': 'Shuffle start',
   'plan.redoRest': 'Redo unlocked',
   'live.switchNow': 'Switch now',
+  'live.planFollowed': 'Rotation plan updated after the swap',
 } as const;
 
 export type TranslationKey = keyof typeof en;

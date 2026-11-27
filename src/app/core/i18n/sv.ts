@@ -243,4 +243,5 @@ export const sv: Record<TranslationKey, string> = {
   'plan.shuffle': 'Slumpa start',
   'plan.redoRest': 'Gör om olåsta',
   'live.switchNow': 'Byt nu',
+  'live.planFollowed': 'Bytesschemat uppdaterat efter bytet',
 };

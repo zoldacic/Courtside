@@ -433,8 +433,21 @@ export class CourtStore {
 
   // ---------- substitutions ----------
 
-  substitute(outId: string, inId: string): void {
+  /** Bumped when a manual change re-planned the rotation, so the game screen can say so. */
+  readonly planFollowed = signal(0);
+
+  /** A swap the plan asked for (the "Byt" buttons): the plan stays as it is. */
+  plannedSubstitute(outId: string, inId: string): void {
     this.mutate(g => E.substitute(g, outId, inId));
+  }
+
+  /** A swap made by hand on the court/bench cards: the plan follows if it differs from the plan. */
+  substitute(outId: string, inId: string): void {
+    this.mutate(g => {
+      const planned = E.isPlannedSwap(g, outId, inId);
+      const next = E.substitute(g, outId, inId);
+      return planned || next === g ? next : this.followPlan(next);
+    });
   }
 
   applySuggestions(): void {
@@ -444,15 +457,21 @@ export class CourtStore {
   }
 
   sendIn(id: string): void {
-    this.mutate(g => E.sendIn(g, id));
+    this.mutate(g => { const n = E.sendIn(g, id); return n === g ? n : this.followPlan(n); });
   }
 
   sendOut(id: string): void {
-    this.mutate(g => E.sendOut(g, id));
+    this.mutate(g => { const n = E.sendOut(g, id); return n === g ? n : this.followPlan(n); });
   }
 
   undoLastSub(): void {
-    this.mutate(g => E.undoLastSub(g));
+    this.mutate(g => { const n = E.undoLastSub(g); return n === g ? n : this.followPlan(n); });
+  }
+
+  private followPlan(g: Game): Game {
+    const next = E.followManualChange(g);
+    if (next !== g) this.planFollowed.update(n => n + 1);
+    return next;
   }
 
   markUnavailable(id: string): void {

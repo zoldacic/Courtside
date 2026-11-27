@@ -1,5 +1,5 @@
 import {
-  MINUTE, addPlayer, createPlanMidGame, lockAndReplan, sendOut, swapGamePlan, switchNow, unlockGameShift, replanRest as replanRestFn, currentShift, toggleGamePlanCell, nextPlannedChange, planIsStale, plannedCourt, replanRest, averagePlayedMs, bench, createGame, finishGame, formatClock, isSubDue,
+  MINUTE, addPlayer, createPlanMidGame, followManualChange, isPlannedSwap, lockAndReplan, sendOut, swapGamePlan, switchNow, unlockGameShift, replanRest as replanRestFn, currentShift, toggleGamePlanCell, nextPlannedChange, planIsStale, plannedCourt, replanRest, averagePlayedMs, bench, createGame, finishGame, formatClock, isSubDue,
   markAvailable, markUnavailable, pauseClock, periodRemainingMs, seasonStats, sendIn, startClock,
   substitute, suggestStarters, suggestSubs, tick, totalElapsedMs, undoLastSub,
 } from './game-engine';
@@ -420,6 +420,42 @@ describe('locks during a game', () => {
     expect(g.plan!.shifts[2]).toEqual(edited);
     g = unlockGameShift(g, 2);
     expect(g.plan!.locked).toBe(2);
+  });
+});
+
+describe('manual swaps during play update the plan', () => {
+  const plan = { shiftMs: 5 * MINUTE, shiftsPerPeriod: 2, subsPerShift: 2, shifts: [['a', 'b', 'c', 'd', 'e'], ['a', 'b', 'f', 'g', 'e'], ['c', 'd', 'f', 'g', 'e'], ['a', 'b', 'c', 'd', 'f']] };
+  const make = () => createGame({ id: 'g', now: 0, settings: { periods: 2, periodMinutes: 10, onCourt: 5, subEveryMinutes: 4 }, players, starters: [], plan });
+
+  it('tells planned swaps from manual ones', () => {
+    const g = tick(startClock(make(), 0), 6 * MINUTE); // shift 1 wants f, g in for c, d
+    expect(isPlannedSwap(g, 'c', 'f')).toBe(true);
+    expect(isPlannedSwap(g, 'a', 'f')).toBe(false); // a should stay on
+    expect(isPlannedSwap(g, 'e', 'f')).toBe(false); // e should stay on
+  });
+
+  it('a manual swap becomes the current shift and the rest is re-planned', () => {
+    let g = tick(startClock(make(), 0), 2 * MINUTE);
+    g = followManualChange(substitute(g, 'a', 'g')); // coach takes a off early
+    expect(g.plan!.shifts[0]).toEqual(g.onCourt);
+    expect(suggestSubs(g)).toEqual([]); // no "swap back" suggestion
+    expect(isSubDue(g)).toBe(false);
+    expect(g.plan!.shifts.slice(1).every(s => s.length === 5)).toBe(true);
+    // g has just come on: the next shift keeps g on (longest on court goes off first).
+    expect(g.plan!.shifts[1]).toContain('g');
+  });
+
+  it('keeps locked shifts when re-planning after a manual swap', () => {
+    let g = tick(startClock(make(), 0), MINUTE);
+    g = lockAndReplan(g, 2);
+    const locked2 = g.plan!.shifts[2];
+    g = followManualChange(substitute(g, 'b', 'f'));
+    expect(g.plan!.shifts[2]).toEqual(locked2);
+  });
+
+  it('does nothing before tip-off (the lineup already syncs with the plan)', () => {
+    const g = make();
+    expect(followManualChange(g)).toBe(g);
   });
 });
 

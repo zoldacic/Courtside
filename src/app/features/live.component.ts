@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, effect, inject, signal } from '@angular/core';
 import { CourtStore } from '../core/court.store';
 import { I18nService } from '../core/i18n/i18n.service';
 import * as E from '../core/game-engine';
@@ -64,6 +64,9 @@ const EVEN_MS = 30_000;
             <span class="muted small-text">{{ i18n.t('live.planShift', { n: sh.index + 1, total: sh.count }) }}</span>
           }
         </div>
+        @if (showFollowed()) {
+          <p class="plan-followed" role="status">✓ {{ i18n.t('live.planFollowed') }}</p>
+        }
         @if (nextChange(); as nc) {
           <p class="plan-next">{{ i18n.t('live.planNext', { time: fmt(nc.atMs - elapsed()) }) }}</p>
           @if (nc.inIds.length) {
@@ -125,7 +128,7 @@ const EVEN_MS = 30_000;
               <span class="swap-out">{{ label(s.outId) }}</span>
               <span class="arrow" aria-hidden="true">⇄</span>
               <span class="swap-in">{{ label(s.inId) }}</span>
-              <button class="primary small" type="button" (click)="store.substitute(s.outId, s.inId)">{{ i18n.t('live.apply') }}</button>
+              <button class="primary small" type="button" (click)="g.plan ? store.plannedSubstitute(s.outId, s.inId) : store.substitute(s.outId, s.inId)">{{ i18n.t('live.apply') }}</button>
             </li>
           }
         </ul>
@@ -260,6 +263,16 @@ export class LiveComponent {
   readonly nextChange = computed(() => E.nextPlannedChange(this.game()));
   readonly elapsed = computed(() => E.totalElapsedMs(this.game()));
   readonly stale = computed(() => E.planIsStale(this.game()));
+
+  /** Short "plan updated" note after a manual change re-planned the rotation. */
+  readonly showFollowed = signal(false);
+  private followedTimer: ReturnType<typeof setTimeout> | undefined;
+  private readonly followedWatch = effect(() => {
+    if (this.store.planFollowed() === 0) return;
+    this.showFollowed.set(true);
+    clearTimeout(this.followedTimer);
+    this.followedTimer = setTimeout(() => this.showFollowed.set(false), 4000);
+  });
   /** "Byt nu" is offered during play when there is a change left to make. */
   readonly canSwitchNow = computed(() => {
     const g = this.game();

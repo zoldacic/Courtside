@@ -685,3 +685,4 @@ app-rotation-plan { display: block; }
 .shift-lock { display: flex; justify-content: flex-end; margin-top: 8px; }
 .shift-lock .link { padding: 0; min-height: 0; }
 .switch-now { margin: 8px 0 4px; }
+.plan-followed { margin: 6px 0 0; font-size: 0.85rem; font-weight: 700; color: var(--ok); }
