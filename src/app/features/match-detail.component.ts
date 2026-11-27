@@ -165,10 +165,8 @@ interface Stepper {
               <span class="seat" [class.seated]="i === 'seated'" [class.unseated]="i === 'unseated'" [class.spare]="i === 'spare'"></span>
             }
           </div>
-          <p>{{ carText() }}</p>
-          @if (cc.ownWay > 0) {
-            <p class="own-count">{{ i18n.t('match.ownWayCount', { n: cc.ownWay }) }}</p>
-          }
+          <!-- The dots say it all on screen; the sentence is kept for screen readers. -->
+          <span class="sr-only">{{ carText() }}</span>
         </div>
 
         <p class="muted small-text cars-hint">{{ i18n.t('match.carsHint') }}</p>
