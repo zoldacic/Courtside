@@ -85,6 +85,10 @@ describe('normalizers', () => {
     const g = normalizeGame({ id: 'g', players: [{ id: 'a', name: 'A', number: '1' }], plan: { ...plan, shiftMs: 240000 } })!;
     expect(g.plan).toEqual({ ...plan, shiftMs: 240000 });
     expect(normalizeGame({ id: 'g', plan })!.plan).toBeUndefined();
+    const timed = normalizeGame({ id: 'g', players: [{ id: 'a', name: 'A', number: '1' }], plan: { ...plan, shiftMs: 240000, starts: [0, 100000] } })!;
+    expect(timed.plan!.starts).toEqual([0, 100000]);
+    const bad = normalizeGame({ id: 'g', players: [{ id: 'a', name: 'A', number: '1' }], plan: { ...plan, shiftMs: 240000, starts: [5, 1] } })!;
+    expect(bad.plan!.starts).toBeUndefined();
   });
 
   it('reads member roles: coaches, player-coaches, never nobody', () => {

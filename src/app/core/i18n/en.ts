@@ -240,6 +240,7 @@ export const en = {
   'plan.unlock': 'Unlock',
   'plan.shuffle': 'Shuffle start',
   'plan.redoRest': 'Redo unlocked',
+  'live.switchNow': 'Switch now',
 } as const;
 
 export type TranslationKey = keyof typeof en;

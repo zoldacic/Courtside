@@ -94,6 +94,10 @@ export class ShiftListComponent {
   readonly fromIndex = input(0);
   /** Shift being played right now, highlighted. */
   readonly currentIndex = input(-1);
+  /** Actual start times (game ms) when shifts have been re-timed during a game; null = even spacing. */
+  readonly starts = input<number[] | null>(null);
+  /** Number of periods (to label the last shift's end when using `starts`). */
+  readonly periods = input(0);
 
   /** Add or remove one player (used to fix a shift's head-count). */
   readonly toggle = output<{ shift: number; id: string }>();
@@ -166,8 +170,25 @@ export class ShiftListComponent {
     return ids.map(id => this.short(id)).join(', ');
   }
 
-  /** "P1 · 0:00–4:00" */
+  /** "P1 · 0:00–4:00", or "P1 6:40 – P2 1:20" when a re-timed shift runs over a period break. */
   label(i: number): string {
+    const st = this.starts();
+    if (st && st.length === this.shifts().length) {
+      const pm = this.periodMinutes() * MINUTE;
+      const end = st[i + 1] ?? Math.max(1, this.periods()) * pm;
+      const at = (ms: number, isEnd: boolean) => {
+        // An end exactly on a period break reads as that period's "8:00", not the next one's "0:00".
+        let p = Math.floor(ms / pm);
+        if (isEnd && p > 0 && ms % pm === 0) p--;
+        return { p, txt: formatClock(ms - p * pm) };
+      };
+      const a = at(st[i], false);
+      const b = at(end, true);
+      const pa = this.i18n.t('plan.period', { n: a.p + 1 });
+      return a.p === b.p
+        ? this.i18n.t('plan.shiftLabel', { period: pa, from: a.txt, to: b.txt })
+        : `${pa} ${a.txt} – ${this.i18n.t('plan.period', { n: b.p + 1 })} ${b.txt}`;
+    }
     const spp = this.shiftsPerPeriod();
     const per = (this.periodMinutes() * MINUTE) / spp;
     const k = i % spp;

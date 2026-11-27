@@ -242,4 +242,5 @@ export const sv: Record<TranslationKey, string> = {
   'plan.unlock': 'Lås upp',
   'plan.shuffle': 'Slumpa start',
   'plan.redoRest': 'Gör om olåsta',
+  'live.switchNow': 'Byt nu',
 };

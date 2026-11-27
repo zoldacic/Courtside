@@ -319,8 +319,24 @@ export interface ShiftInfo {
 export function currentShift(game: Game): ShiftInfo | null {
   const plan = game.plan;
   if (!plan || plan.shifts.length === 0 || plan.shiftMs <= 0) return null;
-  const index = Math.min(Math.floor(totalElapsedMs(game) / plan.shiftMs), plan.shifts.length - 1);
-  return { index, count: plan.shifts.length, startMs: index * plan.shiftMs, nextMs: (index + 1) * plan.shiftMs };
+  const starts = shiftStarts(game);
+  const t = totalElapsedMs(game);
+  let index = 0;
+  while (index + 1 < starts.length && starts[index + 1] <= t) index++;
+  return { index, count: plan.shifts.length, startMs: starts[index], nextMs: starts[index + 1] ?? gameEndMs(game) };
+}
+
+/** Game time at the final buzzer. */
+export function gameEndMs(game: Game): number {
+  return game.settings.periods * periodMs(game);
+}
+
+/** When each planned shift starts (game time). Evenly spaced unless the coach re-timed them. */
+export function shiftStarts(game: Game): number[] {
+  const plan = game.plan;
+  if (!plan) return [];
+  if (plan.starts && plan.starts.length === plan.shifts.length) return plan.starts;
+  return plan.shifts.map((_, i) => i * plan.shiftMs);
 }
 
 /**
@@ -374,17 +390,25 @@ export function replanRest(game: Game, lockThrough = -1): Game {
   const plan = game.plan;
   const shift = currentShift(game);
   if (!plan || !shift) return game;
-  const midShift = totalElapsedMs(game) > shift.startMs;
-  const from = Math.min(plan.shifts.length, Math.max(midShift ? shift.index + 1 : shift.index, lockThrough + 1));
+  const starts = shiftStarts(game);
+  const end = gameEndMs(game);
+  const t = totalElapsedMs(game);
+  const midShift = t > shift.startMs;
+  const lockUntil = Math.max(lockThrough + 1, plan.locked ?? 0);
+  const from = Math.min(plan.shifts.length, Math.max(midShift ? shift.index + 1 : shift.index, lockUntil));
+  if (from >= plan.shifts.length) return game;
+  // Measure everything in "future shifts": the length the remaining shifts will have.
+  const unit = Math.max(1, (end - starts[from]) / (plan.shifts.length - from));
+  const len = (i: number) => ((starts[i + 1] ?? end) - starts[i]) / unit;
   const playedShifts: Record<string, number> = {};
-  for (const id of game.available) playedShifts[id] = (game.clocks[id]?.playedMs ?? 0) / plan.shiftMs;
+  for (const id of game.available) playedShifts[id] = (game.clocks[id]?.playedMs ?? 0) / unit;
   if (from > shift.index) {
     // Time still to come in the kept shifts counts too: the rest of the current shift for those on
     // court (or planned, before tip-off), and every locked shift after it.
-    const left = (shift.nextMs - totalElapsedMs(game)) / plan.shiftMs;
+    const left = (shift.nextMs - t) / unit;
     const nowOn = game.status === 'ready' ? plan.shifts[shift.index] ?? [] : game.onCourt;
     for (const id of nowOn) if (id in playedShifts) playedShifts[id] += left;
-    for (let i = shift.index + 1; i < from; i++) for (const id of plan.shifts[i] ?? []) if (id in playedShifts) playedShifts[id] += 1;
+    for (let i = shift.index + 1; i < from; i++) for (const id of plan.shifts[i] ?? []) if (id in playedShifts) playedShifts[id] += len(i);
   }
   // Keep the current lineup for the shift in progress so the re-plan starts from reality
   // (before tip-off the plan's first shift *is* the lineup).
@@ -461,6 +485,42 @@ export function swapGamePlan(game: Game, shift: number, outId: string, inId: str
 /** During a game: keep the plan up to and including shift `index`, re-plan every shift after it. */
 export function lockAndReplan(game: Game, index: number): Game {
   const now = currentShift(game);
+  if (!game.plan || !now || index < now.index || index >= game.plan.shifts.length) return game;
+  const locked = Math.max(index + 1, game.plan.locked ?? 0);
+  return replanRest({ ...game, plan: { ...game.plan, locked } }, index);
+}
+
+/** Unlock shift `index` and every later one (shifts already played stay as they were). */
+export function unlockGameShift(game: Game, index: number): Game {
+  const now = currentShift(game);
   if (!game.plan || !now || index < now.index) return game;
-  return replanRest(game, index);
+  const { locked: _l, ...rest } = game.plan;
+  return { ...game, plan: index > 0 ? { ...rest, locked: index } : rest };
+}
+
+/**
+ * "Byt nu": make the next planned change at the current time.
+ * - If the current shift's lineup isn't on court yet (a change is due, or overdue), make it now.
+ * - Otherwise bring forward the next shift's lineup.
+ * The order of changes stays; the shift that starts now and all later ones are re-timed to share
+ * the rest of the game evenly.
+ */
+export function switchNow(game: Game): Game {
+  const plan = game.plan;
+  const shift = currentShift(game);
+  if (!plan || !shift || game.status === 'ready' || game.status === 'finished') return game;
+  const t = totalElapsedMs(game);
+  const due = planSubs(game);
+  const target = due.length > 0 ? shift.index : shift.index + 1;
+  if (target >= plan.shifts.length) return game;
+  const lineup = plannedCourt(game, target);
+  const out = game.onCourt.filter(id => !lineup.includes(id));
+  const inn = lineup.filter(id => !game.onCourt.includes(id) && game.available.includes(id));
+  let g = game;
+  out.slice(0, inn.length).forEach((o, i) => { g = substitute(g, o, inn[i]); });
+  const starts = [...shiftStarts(game)];
+  const end = gameEndMs(game);
+  const m = plan.shifts.length - target;
+  for (let j = 0; j < m; j++) starts[target + j] = t + ((end - t) * j) / m;
+  return { ...g, lastSubAtMs: t, plan: { ...plan, starts } };
 }

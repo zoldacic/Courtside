@@ -14,8 +14,9 @@ import { DEFAULT_SETTINGS } from './game-engine';
 import { Car, Game, GamePlan, GameSettings, GameStatus, Helper, Match, Player, PlayerClock, SubEvent } from './models';
 
 /** 3: members got plays/coach roles; matches got coachIds and noRideIds. 4: rotation plans on matches and games.
- *  5: plans remember how many players change per shift (subsPerShift). 6: plans remember locked shifts. */
-export const SCHEMA_VERSION = 6;
+ *  5: plans remember how many players change per shift (subsPerShift). 6: plans remember locked shifts.
+ *  7: game plans can have their own shift start times ("Byt nu"). */
+export const SCHEMA_VERSION = 7;
 
 export const KEYS = {
   roster: 'cs.roster',
@@ -92,7 +93,15 @@ function normalizeMatchPlan(v: unknown): Match['plan'] {
 function normalizeGamePlan(v: unknown): GamePlan | undefined {
   const base = normalizeMatchPlan(v);
   const shiftMs = isObj(v) ? num(v['shiftMs']) : 0;
-  return base && shiftMs > 0 ? { ...base, shiftMs } : undefined;
+  if (!base || shiftMs <= 0) return undefined;
+  const plan: GamePlan = { ...base, shiftMs };
+  // Start times only if there is one per shift and they never go backwards.
+  const raw = isObj(v) && Array.isArray(v['starts']) ? (v['starts'] as unknown[]) : null;
+  if (raw && raw.length === base.shifts.length && raw.every(x => typeof x === 'number' && Number.isFinite(x))) {
+    const starts = raw as number[];
+    if (starts.every((x, i) => i === 0 || x >= starts[i - 1])) plan.starts = starts;
+  }
+  return plan;
 }
 
 export function normalizeMatch(v: unknown): Match | null {

@@ -330,6 +330,15 @@ export class CourtStore {
     this.mutate(g => E.lockAndReplan(g, index));
   }
 
+  unlockGameShift(index: number): void {
+    this.mutate(g => E.unlockGameShift(g, index));
+  }
+
+  /** Make the next planned change now and re-time the rest of the plan. */
+  switchNow(): void {
+    this.mutate(g => E.switchNow(g));
+  }
+
   /** During a game: re-plan the rest from the minutes actually played. */
   replanGame(): void {
     this.mutate(g => E.replanRest(g));
@@ -364,6 +373,7 @@ export class CourtStore {
         shiftMs: (settings.periodMinutes * E.MINUTE) / p.shiftsPerPeriod,
         shiftsPerPeriod: p.shiftsPerPeriod,
         ...(p.subsPerShift ? { subsPerShift: p.subsPerShift } : {}),
+        ...(p.locked ? { locked: p.locked } : {}),
         shifts: p.shifts,
       };
     }
@@ -428,7 +438,9 @@ export class CourtStore {
   }
 
   applySuggestions(): void {
-    this.mutate(g => E.suggestSubs(g).reduce((acc, s) => E.substitute(acc, s.outId, s.inId), g));
+    // Following a plan, "Byt alla" is the planned change made now — late or on time — so the rest
+    // of the plan is re-timed from this moment.
+    this.mutate(g => (g.plan ? E.switchNow(g) : E.suggestSubs(g).reduce((acc, s) => E.substitute(acc, s.outId, s.inId), g)));
   }
 
   sendIn(id: string): void {

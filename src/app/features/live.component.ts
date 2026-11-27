@@ -81,6 +81,9 @@ const EVEN_MS = 30_000;
         } @else {
           <p class="plan-next">{{ i18n.t('live.planLast') }}</p>
         }
+        @if (canSwitchNow()) {
+          <button class="primary block switch-now" type="button" (click)="store.switchNow()">{{ i18n.t('live.switchNow') }}</button>
+        }
         @if (stale()) {
           <p class="small-text">{{ i18n.t('live.replanHint') }}</p>
           <button class="primary small" type="button" (click)="store.replanGame()">{{ i18n.t(g.status === 'ready' ? 'plan.redoPlan' : 'live.replan') }}</button>
@@ -97,7 +100,8 @@ const EVEN_MS = 30_000;
           <p class="muted small-text plan-edit-hint">{{ i18n.t(g.status === 'ready' ? 'live.planEditHintReady' : 'live.planEditHint') }}</p>
           <app-shift-list [shifts]="g.plan.shifts" [shiftsPerPeriod]="g.plan.shiftsPerPeriod" [periodMinutes]="g.settings.periodMinutes"
             [onCourt]="g.settings.onCourt" [players]="planPlayers()" [fromIndex]="sh.index" [currentIndex]="sh.index"
-            [lockedCount]="sh.index" [canUnlock]="false" (lock)="store.lockGameShift($event)"
+            [lockedCount]="lockedLive()" (lock)="store.lockGameShift($event)" (unlock)="store.unlockGameShift($event)"
+            [starts]="g.plan.starts ?? null" [periods]="g.settings.periods"
             (toggle)="store.toggleGamePlanCell($event.shift, $event.id)"
             (swap)="store.swapGamePlan($event.shift, $event.outId, $event.inId)" />
         }
@@ -256,6 +260,15 @@ export class LiveComponent {
   readonly nextChange = computed(() => E.nextPlannedChange(this.game()));
   readonly elapsed = computed(() => E.totalElapsedMs(this.game()));
   readonly stale = computed(() => E.planIsStale(this.game()));
+  /** "Byt nu" is offered during play when there is a change left to make. */
+  readonly canSwitchNow = computed(() => {
+    const g = this.game();
+    const s = g.status;
+    if (!g.plan || s === 'ready' || s === 'finished') return false;
+    return E.planSubs(g).length > 0 || !!this.nextChange();
+  });
+  /** Locked shifts during the game: those the coach locked, never fewer than the ones already played. */
+  readonly lockedLive = computed(() => Math.max(this.shift()?.index ?? 0, this.game().plan?.locked ?? 0));
 
   /** Plan list open on the game screen (remembered on this phone). */
   readonly showPlan = signal(loadJson<boolean>('cs.livePlanOpen', false) === true);

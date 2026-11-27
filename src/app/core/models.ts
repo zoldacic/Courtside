@@ -82,6 +82,13 @@ export interface GamePlan {
   shiftsPerPeriod: number;
   /** Players changed at each shift change; missing = free. */
   subsPerShift?: number;
+  /** Shifts before this index are locked by the coach (re-planning keeps them). */
+  locked?: number;
+  /**
+   * Game time (ms) when each shift starts. Missing = evenly spaced (index × shiftMs). Set when the
+   * coach switches early or late ("Byt nu"): the remaining shifts are then re-timed evenly.
+   */
+  starts?: number[];
   /** Ids on court per shift, in game order. */
   shifts: string[][];
 }
