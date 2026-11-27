@@ -11,10 +11,10 @@
  * Never remove a field's old reading — phones may skip several versions.
  */
 import { DEFAULT_SETTINGS } from './game-engine';
-import { Car, Game, GameSettings, GameStatus, Helper, Match, Player, PlayerClock, SubEvent } from './models';
+import { Car, Game, GamePlan, GameSettings, GameStatus, Helper, Match, Player, PlayerClock, SubEvent } from './models';
 
-/** 3: members got plays/coach roles; matches got coachIds and noRideIds. */
-export const SCHEMA_VERSION = 3;
+/** 3: members got plays/coach roles; matches got coachIds and noRideIds. 4: rotation plans on matches and games. */
+export const SCHEMA_VERSION = 4;
 
 export const KEYS = {
   roster: 'cs.roster',
@@ -69,6 +69,23 @@ function normalizeCar(v: unknown): Car | null {
   return { id: str(v['id']) || str(v['driver']), driver: str(v['driver']), seats: Math.max(0, Math.round(num(v['seats']))) };
 }
 
+function normalizeShifts(v: unknown): string[][] {
+  return Array.isArray(v) ? v.map(strArr) : [];
+}
+
+function normalizeMatchPlan(v: unknown): Match['plan'] {
+  if (!isObj(v)) return undefined;
+  const shifts = normalizeShifts(v['shifts']);
+  const spp = Math.round(num(v['shiftsPerPeriod']));
+  return shifts.length && spp >= 1 && spp <= 8 ? { shiftsPerPeriod: spp, shifts } : undefined;
+}
+
+function normalizeGamePlan(v: unknown): GamePlan | undefined {
+  const base = normalizeMatchPlan(v);
+  const shiftMs = isObj(v) ? num(v['shiftMs']) : 0;
+  return base && shiftMs > 0 ? { ...base, shiftMs } : undefined;
+}
+
 export function normalizeMatch(v: unknown): Match | null {
   if (!isObj(v) || !str(v['id'])) return null;
   const m: Match = {
@@ -86,6 +103,8 @@ export function normalizeMatch(v: unknown): Match | null {
     cars: list(v['cars'], normalizeCar),
   };
   if (str(v['gameId'])) m.gameId = str(v['gameId']);
+  const plan = normalizeMatchPlan(v['plan']);
+  if (plan) m.plan = plan;
   return m;
 }
 
@@ -141,6 +160,8 @@ export function normalizeGame(v: unknown): Game | null {
   // A running game with no tick time can't be caught up safely — pause it instead.
   if (g.status === 'running' && g.lastTick === null) g.status = 'paused';
   if (str(v['matchId'])) g.matchId = str(v['matchId']);
+  const plan = normalizeGamePlan(v['plan']);
+  if (plan) g.plan = plan;
   return g;
 }
 

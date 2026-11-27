@@ -1,0 +1,98 @@
+import { badShifts, defaultShiftsPerPeriod, generatePlan, planFits, plannedMinutes, shiftCount, toggleCell } from './rotation';
+
+const ids = (n: number) => Array.from({ length: n }, (_, i) => `p${i + 1}`);
+const shape = (o: Partial<{ periods: number; periodMinutes: number; onCourt: number; shiftsPerPeriod: number }> = {}) =>
+  ({ periods: 4, periodMinutes: 8, onCourt: 5, shiftsPerPeriod: 2, ...o });
+
+function shiftsPer(plan: { shifts: string[][] }): Map<string, number> {
+  const m = new Map<string, number>();
+  for (const s of plan.shifts) for (const id of s) m.set(id, (m.get(id) ?? 0) + 1);
+  return m;
+}
+
+describe('generatePlan', () => {
+  it('fills every shift with exactly the players on court', () => {
+    const plan = generatePlan({ playerIds: ids(8), shape: shape() });
+    expect(plan.shifts.length).toBe(8);
+    expect(badShifts(plan, 5)).toEqual([]);
+  });
+
+  it('splits minutes evenly — at most one shift apart', () => {
+    for (const n of [6, 7, 8, 9, 10, 11, 12]) {
+      const counts = [...shiftsPer(generatePlan({ playerIds: ids(n), shape: shape() })).values()];
+      expect(counts.length).toBe(n);
+      expect(Math.max(...counts) - Math.min(...counts)).toBeLessThanOrEqual(1);
+    }
+  });
+
+  it('gives exactly equal minutes when the numbers allow (10 players, 8 shifts of 5)', () => {
+    const m = plannedMinutes(generatePlan({ playerIds: ids(10), shape: shape() }), 8);
+    expect(new Set(m.values())).toEqual(new Set([16]));
+  });
+
+  it('starts with the first players in priority order and gives them the extra shift', () => {
+    const plan = generatePlan({ playerIds: ids(7), shape: shape() });
+    expect(plan.shifts[0]).toEqual(['p1', 'p2', 'p3', 'p4', 'p5']);
+    // 40 slots / 7 players = 5 or 6 shifts each; 5 players get 6 → the top five of the priority list.
+    const counts = shiftsPer(plan);
+    expect(ids(7).filter(id => counts.get(id) === 6)).toEqual(['p1', 'p2', 'p3', 'p4', 'p5']);
+  });
+
+  it('never leaves anyone on the bench two shifts running when others have played more', () => {
+    const plan = generatePlan({ playerIds: ids(8), shape: shape() });
+    for (let i = 1; i < plan.shifts.length; i++) {
+      const sat = ids(8).filter(id => !plan.shifts[i - 1].includes(id) && !plan.shifts[i].includes(id));
+      expect(sat).toEqual([]);
+    }
+  });
+
+  it('handles fewer players than court spots', () => {
+    const plan = generatePlan({ playerIds: ids(4), shape: shape() });
+    expect(plan.shifts.every(s => s.length === 4)).toBe(true);
+  });
+
+  it('re-plans the rest of the game from minutes actually played', () => {
+    const original = generatePlan({ playerIds: ids(8), shape: shape() });
+    // p1 got hurt after 2 shifts; p6 has played a lot more than planned.
+    const played = { p1: 2, p2: 2, p3: 1, p4: 1, p5: 1, p6: 4, p7: 1, p8: 1 };
+    const re = generatePlan({ playerIds: ids(8).filter(id => id !== 'p1'), shape: shape(), fromShift: 3, keep: original, playedShifts: played });
+    expect(re.shifts.slice(0, 3)).toEqual(original.shifts.slice(0, 3));
+    expect(re.shifts.slice(3).some(s => s.includes('p1'))).toBe(false);
+    expect(badShifts(re, 5)).toEqual([]);
+    const total = new Map(Object.entries(played));
+    for (const s of re.shifts.slice(3)) for (const id of s) total.set(id, total.get(id)! + 1);
+    total.delete('p1');
+    const vals = [...total.values()];
+    expect(Math.max(...vals) - Math.min(...vals)).toBeLessThanOrEqual(1);
+  });
+});
+
+describe('plan helpers', () => {
+  it('counts shifts and suggests a shift length from the sub reminder', () => {
+    expect(shiftCount({ periods: 4, shiftsPerPeriod: 2 })).toBe(8);
+    expect(defaultShiftsPerPeriod(8, 4)).toBe(2);
+    expect(defaultShiftsPerPeriod(10, 3)).toBe(3);
+    expect(defaultShiftsPerPeriod(8, 0)).toBe(2);
+    expect(defaultShiftsPerPeriod(20, 2)).toBe(4);
+  });
+
+  it('toggles a cell, keeping roster order, and flags wrong head-counts', () => {
+    const order = ids(6);
+    let plan = generatePlan({ playerIds: order, shape: shape({ periods: 1, shiftsPerPeriod: 1 }) });
+    plan = toggleCell(plan, 0, 'p6', order);
+    expect(plan.shifts[0]).toEqual(['p1', 'p2', 'p3', 'p4', 'p5', 'p6']);
+    expect(badShifts(plan, 5)).toEqual([0]);
+    plan = toggleCell(plan, 0, 'p1', order);
+    expect(plan.shifts[0]).toEqual(['p2', 'p3', 'p4', 'p5', 'p6']);
+    expect(badShifts(plan, 5)).toEqual([]);
+  });
+
+  it('knows when a plan no longer fits the players or game shape', () => {
+    const plan = generatePlan({ playerIds: ids(8), shape: shape() });
+    expect(planFits(plan, ids(8), shape())).toBe(true);
+    expect(planFits(plan, ids(7), shape())).toBe(false); // p8 can't come
+    expect(planFits(plan, ids(9), shape())).toBe(false); // p9 showed up but has no minutes
+    expect(planFits(plan, ids(8), shape({ shiftsPerPeriod: 3 }))).toBe(false);
+    expect(planFits(undefined, ids(8), shape())).toBe(false);
+  });
+});

@@ -584,3 +584,44 @@ html { overflow-x: clip; }
   -webkit-box-orient: vertical;
 }
 .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+
+/* ---------- rotation plan ---------- */
+.plan { margin: 6px 0 14px; padding-top: 4px; border-top: 1px solid var(--border); }
+.plan-stepper { display: grid; gap: 4px; margin: 6px 0 10px; }
+.plan-stepper .stepper-row { justify-content: flex-start; gap: 12px; }
+.plan-stepper output { flex: none; min-width: 24px; }
+.plan-warn { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 12px; background: var(--due-soft); color: var(--due); font-weight: 600; font-size: 0.9rem; margin-bottom: 8px; }
+.plan-scroll { overflow-x: auto; margin: 0 -14px 8px; padding: 0 14px; }
+.plan-grid { border-collapse: separate; border-spacing: 0; font-size: 0.8rem; }
+.plan-grid th, .plan-grid td { padding: 2px; text-align: center; white-space: nowrap; }
+.plan-grid .pg-name {
+  position: sticky; left: 0; z-index: 1;
+  background: var(--surface); text-align: left; font-weight: 600;
+  max-width: 120px; overflow: hidden; text-overflow: ellipsis; padding-right: 6px;
+}
+.plan-grid thead th { color: var(--muted); font-weight: 700; }
+.plan-grid .pg-period { color: var(--text); border-bottom: 2px solid var(--brand); }
+.plan-grid .pg-time { font-weight: 600; font-size: 0.7rem; font-variant-numeric: tabular-nums; }
+.plan-grid .pstart { padding-left: 8px; }
+.plan-grid .pg-min { font-weight: 800; font-variant-numeric: tabular-nums; padding-left: 8px; }
+.pg-cell {
+  width: 30px; height: 30px; border-radius: 8px;
+  border: 1px solid var(--border); background: var(--surface-2);
+  cursor: pointer; padding: 0;
+}
+.pg-cell.on { background: var(--brand); border-color: var(--brand); }
+.pg-count { font-weight: 800; color: var(--ok); }
+.pg-count.bad { color: var(--danger); }
+.plan-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+
+.plan-live { margin-top: 12px; padding: 10px 14px 12px; border-radius: var(--radius); background: var(--surface); border: 1px solid var(--border); }
+.plan-live.stale { border-color: var(--due); }
+.plan-live-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+.plan-next { margin: 4px 0 6px; font-size: 1.05rem; font-weight: 800; font-variant-numeric: tabular-nums; }
+.plan-io { display: flex; gap: 8px; align-items: baseline; font-size: 0.9rem; font-weight: 600; margin-bottom: 2px; }
+.io-label { flex: none; min-width: 30px; font-size: 0.7rem; font-weight: 800; text-transform: uppercase; padding: 1px 6px; border-radius: 999px; text-align: center; }
+.io-label.in { background: var(--ok-soft); color: var(--ok); }
+.io-label.out { background: var(--surface-2); color: var(--muted); }
+.plan-live .link { padding: 6px 0 0; min-height: 0; }
+.plan-grid .pg-name { max-width: 104px; box-shadow: 6px 0 6px -6px rgba(0, 0, 0, 0.35); }
+.pg-cell { width: 28px; height: 28px; }

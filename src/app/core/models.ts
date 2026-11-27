@@ -72,6 +72,16 @@ export interface Game {
   lastSubAtMs: number;
   clocks: Record<string, PlayerClock>;
   subs: SubEvent[];
+  /** Rotation plan followed during this game, if the coach made one. */
+  plan?: GamePlan;
+}
+
+/** A rotation plan as used in a running game. */
+export interface GamePlan {
+  shiftMs: number;
+  shiftsPerPeriod: number;
+  /** Ids on court per shift, in game order. */
+  shifts: string[][];
 }
 
 export interface SubSuggestion {
@@ -125,4 +135,6 @@ export interface Match {
   cars: Car[];
   /** Set once the live game for this match has been started. */
   gameId?: string;
+  /** Rotation plan made before the game ("bytesschema"). */
+  plan?: { shiftsPerPeriod: number; shifts: string[][] };
 }

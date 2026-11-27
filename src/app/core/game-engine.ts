@@ -3,7 +3,8 @@
  * nothing here reads the real clock — callers pass `now` (ms timestamps) so it is testable
  * and so a game survives the app being closed: on reopen, `tick(game, Date.now())` catches up.
  */
-import { Game, GameSettings, Player, PlayerClock, PlayerSeasonStats, SubSuggestion } from './models';
+import { Game, GamePlan, GameSettings, Player, PlayerClock, PlayerSeasonStats, SubSuggestion } from './models';
+import { generatePlan } from './rotation';
 
 export const MINUTE = 60_000;
 
@@ -36,9 +37,12 @@ export function createGame(args: {
   players: Player[];
   starters: string[];
   opponent?: string;
+  plan?: GamePlan;
 }): Game {
   const ids = args.players.map(p => p.id);
-  const starters = args.starters.filter(id => ids.includes(id)).slice(0, args.settings.onCourt);
+  // With a plan, the first shift is the starting lineup.
+  const wanted = args.plan?.shifts[0]?.length ? args.plan.shifts[0] : args.starters;
+  const starters = wanted.filter(id => ids.includes(id)).slice(0, args.settings.onCourt);
   const clocks: Record<string, PlayerClock> = {};
   for (const id of ids) clocks[id] = emptyClock();
   return {
@@ -57,6 +61,7 @@ export function createGame(args: {
     lastSubAtMs: 0,
     clocks,
     subs: [],
+    ...(args.plan ? { plan: args.plan } : {}),
   };
 }
 
@@ -221,6 +226,12 @@ export function averagePlayedMs(game: Game): number {
 
 /** True when the reminder interval has passed since the last sub and someone is waiting on the bench. */
 export function isSubDue(game: Game): boolean {
+  if (game.plan) {
+    // Following a plan: due when a new shift has started, the court doesn't match it yet,
+    // and the coach hasn't made a change since the shift began.
+    const shift = currentShift(game);
+    return game.status === 'running' && shift !== null && game.lastSubAtMs < shift.startMs && planSubs(game).length > 0;
+  }
   const every = game.settings.subEveryMinutes * MINUTE;
   if (every <= 0 || game.status !== 'running' || bench(game).length === 0) return false;
   return totalElapsedMs(game) - game.lastSubAtMs >= every;
@@ -234,6 +245,11 @@ const SUGGEST_GAP_MS = 30_000;
  * as long as each swap narrows the gap. Ties: longest current stint goes off / longest wait goes on.
  */
 export function suggestSubs(game: Game): SubSuggestion[] {
+  if (game.plan) return planSubs(game);
+  return fairSubs(game);
+}
+
+function fairSubs(game: Game): SubSuggestion[] {
   const c = (id: string) => game.clocks[id] ?? emptyClock();
   const out = [...game.onCourt].sort(
     (a, b) => c(b).playedMs - c(a).playedMs || c(b).stintMs - c(a).stintMs);
@@ -285,4 +301,92 @@ export function formatClock(ms: number): string {
   const m = Math.floor(total / 60);
   const s = total % 60;
   return `${m}:${s.toString().padStart(2, '0')}`;
+}
+
+// ---------- following a rotation plan ----------
+
+export type PlanForGame = GamePlan;
+
+export interface ShiftInfo {
+  index: number;
+  count: number;
+  /** Game time when this shift started / the next one starts. */
+  startMs: number;
+  nextMs: number;
+}
+
+/** The plan's shift for the current game time. At a shift boundary (or a period break) this is the new shift. */
+export function currentShift(game: Game): ShiftInfo | null {
+  const plan = game.plan;
+  if (!plan || plan.shifts.length === 0 || plan.shiftMs <= 0) return null;
+  const index = Math.min(Math.floor(totalElapsedMs(game) / plan.shiftMs), plan.shifts.length - 1);
+  return { index, count: plan.shifts.length, startMs: index * plan.shiftMs, nextMs: (index + 1) * plan.shiftMs };
+}
+
+/**
+ * Who the plan wants on court in shift `index`, adjusted to reality: unavailable players are
+ * dropped and the gaps filled with the available players who have played least.
+ */
+export function plannedCourt(game: Game, index: number): string[] {
+  const planned = (game.plan?.shifts[index] ?? []).filter(id => game.available.includes(id));
+  const need = Math.min(game.settings.onCourt, game.available.length) - planned.length;
+  if (need <= 0) return planned.slice(0, game.settings.onCourt);
+  const played = (id: string) => game.clocks[id]?.playedMs ?? 0;
+  const fill = game.available
+    .filter(id => !planned.includes(id))
+    .sort((a, b) => played(a) - played(b) || Number(game.onCourt.includes(b)) - Number(game.onCourt.includes(a)))
+    .slice(0, need);
+  return [...planned, ...fill];
+}
+
+/** Swaps needed to match the current shift of the plan. */
+export function planSubs(game: Game): SubSuggestion[] {
+  const shift = currentShift(game);
+  if (!shift) return [];
+  const target = plannedCourt(game, shift.index);
+  const out = game.onCourt.filter(id => !target.includes(id));
+  const inn = target.filter(id => !game.onCourt.includes(id) && game.available.includes(id));
+  return out.slice(0, inn.length).map((outId, i) => ({ outId, inId: inn[i] }));
+}
+
+/** Changes the plan makes at the next shift (relative to the current shift's lineup). */
+export function nextPlannedChange(game: Game): { atMs: number; inIds: string[]; outIds: string[] } | null {
+  const shift = currentShift(game);
+  if (!shift || shift.index + 1 >= shift.count) return null;
+  const now = plannedCourt(game, shift.index);
+  const next = plannedCourt(game, shift.index + 1);
+  return { atMs: shift.nextMs, inIds: next.filter(id => !now.includes(id)), outIds: now.filter(id => !next.includes(id)) };
+}
+
+/** True when the plan still includes someone who can't play, or misses someone who can. */
+export function planIsStale(game: Game): boolean {
+  const shift = currentShift(game);
+  if (!game.plan || !shift) return false;
+  const rest = game.plan.shifts.slice(shift.index).flat();
+  return rest.some(id => !game.available.includes(id)) || game.available.some(id => !rest.includes(id));
+}
+
+/**
+ * Re-plan the rest of the game from the minutes actually played, for the players available now.
+ * Keeps the current shift as it is mid-shift; at a boundary or break the new shift is re-planned too.
+ */
+export function replanRest(game: Game): Game {
+  const plan = game.plan;
+  const shift = currentShift(game);
+  if (!plan || !shift) return game;
+  const from = totalElapsedMs(game) > shift.startMs ? shift.index + 1 : shift.index;
+  const playedShifts: Record<string, number> = {};
+  for (const id of game.available) playedShifts[id] = (game.clocks[id]?.playedMs ?? 0) / plan.shiftMs;
+  // Keep the current lineup for the shift in progress so the re-plan starts from reality.
+  const keep = { shiftsPerPeriod: plan.shiftsPerPeriod, shifts: plan.shifts.map((s, i) => (i === shift.index ? [...game.onCourt] : s)) };
+  const order = [...game.available].sort((a, b) => (playedShifts[a] ?? 0) - (playedShifts[b] ?? 0));
+  const next = generatePlan({
+    playerIds: order,
+    shape: { periods: game.settings.periods, periodMinutes: game.settings.periodMinutes, onCourt: game.settings.onCourt, shiftsPerPeriod: plan.shiftsPerPeriod },
+    fromShift: from,
+    keep,
+    // Shifts before `from` are already counted in the minutes played.
+    playedShifts,
+  });
+  return { ...game, plan: { ...plan, shifts: next.shifts } };
 }

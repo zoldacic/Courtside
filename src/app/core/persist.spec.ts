@@ -73,6 +73,16 @@ describe('loadState', () => {
 });
 
 describe('normalizers', () => {
+  it('keeps rotation plans on matches and games, drops broken ones', () => {
+    const plan = { shiftsPerPeriod: 2, shifts: [['a', 'b'], ['b', 'c']] };
+    expect(normalizeMatch({ id: 'm', plan })!.plan).toEqual(plan);
+    expect(normalizeMatch({ id: 'm', plan: { shiftsPerPeriod: 0, shifts: [['a']] } })!.plan).toBeUndefined();
+    expect(normalizeMatch({ id: 'm' })!.plan).toBeUndefined();
+    const g = normalizeGame({ id: 'g', players: [{ id: 'a', name: 'A', number: '1' }], plan: { ...plan, shiftMs: 240000 } })!;
+    expect(g.plan).toEqual({ ...plan, shiftMs: 240000 });
+    expect(normalizeGame({ id: 'g', plan })!.plan).toBeUndefined();
+  });
+
   it('reads member roles: coaches, player-coaches, never nobody', () => {
     const s = normalizeState({ roster: [
       { id: 'c', name: 'Coach', number: '', plays: false, coach: true },

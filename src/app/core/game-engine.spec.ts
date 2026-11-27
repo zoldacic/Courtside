@@ -1,5 +1,5 @@
 import {
-  MINUTE, addPlayer, averagePlayedMs, bench, createGame, finishGame, formatClock, isSubDue,
+  MINUTE, addPlayer, currentShift, nextPlannedChange, planIsStale, plannedCourt, replanRest, averagePlayedMs, bench, createGame, finishGame, formatClock, isSubDue,
   markAvailable, markUnavailable, pauseClock, periodRemainingMs, seasonStats, sendIn, startClock,
   substitute, suggestStarters, suggestSubs, tick, totalElapsedMs, undoLastSub,
 } from './game-engine';
@@ -209,5 +209,55 @@ describe('formatClock', () => {
     expect(formatClock(65_999)).toBe('1:05');
     expect(formatClock(10 * MINUTE)).toBe('10:00');
     expect(formatClock(-5)).toBe('0:00');
+  });
+});
+
+describe('following a rotation plan', () => {
+  const plan = {
+    shiftMs: 5 * MINUTE,
+    shiftsPerPeriod: 2,
+    shifts: [['a', 'b', 'c', 'd', 'e'], ['a', 'b', 'f', 'g', 'e'], ['c', 'd', 'f', 'g', 'e'], ['a', 'b', 'c', 'd', 'f']],
+  };
+  const planned = () => createGame({
+    id: 'g', now: 0, settings: { periods: 2, periodMinutes: 10, onCourt: 5, subEveryMinutes: 4 },
+    players, starters: ['g', 'f'], plan,
+  });
+
+  it('starts with the first shift of the plan', () => {
+    expect(planned().onCourt).toEqual(['a', 'b', 'c', 'd', 'e']);
+  });
+
+  it('suggests exactly the planned swaps when a new shift starts, and buzzes once', () => {
+    let g = startClock(planned(), 0);
+    g = tick(g, 4 * MINUTE);
+    expect(isSubDue(g)).toBe(false);
+    expect(nextPlannedChange(g)).toEqual({ atMs: 5 * MINUTE, inIds: ['f', 'g'], outIds: ['c', 'd'] });
+    g = tick(g, 5 * MINUTE);
+    expect(currentShift(g)!.index).toBe(1);
+    expect(suggestSubs(g)).toEqual([{ outId: 'c', inId: 'f' }, { outId: 'd', inId: 'g' }]);
+    expect(isSubDue(g)).toBe(true);
+    g = substitute(g, 'c', 'f');
+    expect(isSubDue(g)).toBe(false); // coach acted this shift — no more nagging
+    expect(suggestSubs(g)).toEqual([{ outId: 'd', inId: 'g' }]);
+  });
+
+  it('fills a planned spot of an injured player with whoever has played least', () => {
+    let g = startClock(planned(), 0);
+    g = tick(g, 5 * MINUTE);
+    g = markUnavailable(g, 'g');
+    expect(plannedCourt(g, 1)).toEqual(['a', 'b', 'f', 'e', 'c']);
+    expect(planIsStale(g)).toBe(true);
+  });
+
+  it('re-plans the rest of the game evenly from minutes played', () => {
+    let g = startClock(planned(), 0);
+    g = tick(g, 5 * MINUTE); // a–e have 5 min, f g 0
+    g = markUnavailable(g, 'g');
+    g = replanRest(g);
+    expect(g.plan!.shifts[0]).toEqual(plan.shifts[0]);
+    const later = g.plan!.shifts.slice(1);
+    expect(later.every(s => s.length === 5 && !s.includes('g'))).toBe(true);
+    expect(later[0]).toContain('f');
+    expect(planIsStale(g)).toBe(false);
   });
 });

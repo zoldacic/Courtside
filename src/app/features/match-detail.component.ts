@@ -6,6 +6,7 @@ import { TranslationKey } from '../core/i18n/en';
 import { carCheck, travellerIds } from '../core/match-util';
 import { GameSettings, Match } from '../core/models';
 import { HelperListComponent } from './helper-list.component';
+import { RotationPlanComponent } from './rotation-plan.component';
 
 interface Stepper {
   key: keyof GameSettings;
@@ -18,7 +19,7 @@ interface Stepper {
 @Component({
   selector: 'app-match-detail',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [HelperListComponent],
+  imports: [HelperListComponent, RotationPlanComponent],
   template: `
     @let m = match();
     <div class="subbar">
@@ -241,6 +242,9 @@ interface Stepper {
             </div>
           }
         </div>
+        @if (!tooFew()) {
+          <app-rotation-plan [match]="m" [playerIds]="presentIds()" [settings]="settings()" />
+        }
         @if (tooFew()) {
           <p class="warn">{{ i18n.t('setup.tooFew', { n: settings().onCourt }) }}</p>
         }
@@ -279,9 +283,13 @@ export class MatchDetailComponent {
   });
 
   /** Who actually showed up — starts as everyone called up, re-syncs if the call-up changes. */
-  readonly present = linkedSignal(() => this.matchPlayers().map(p => p.id));
+  /** Stable key of the called-up players, so edits elsewhere on the match (plan, cars…) don't reset who's here. */
+  private readonly matchPlayerKey = computed(() => this.matchPlayers().map(p => p.id).join('|'));
+  readonly present = linkedSignal(() => (this.matchPlayerKey() ? this.matchPlayerKey().split('|') : []));
   readonly settings = signal<GameSettings>({ ...this.store.settings() });
   readonly tooFew = computed(() => this.present().length < this.settings().onCourt);
+  /** Players here today, in roster order. */
+  readonly presentIds = computed(() => this.matchPlayers().map(p => p.id).filter(id => this.present().includes(id)));
 
   readonly cars = computed(() => carCheck(this.match()));
 

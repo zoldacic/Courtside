@@ -2,6 +2,7 @@ import { DestroyRef, Injectable, computed, effect, inject, signal } from '@angul
 import * as E from './game-engine';
 import { Car, Game, GameSettings, Helper, Match, MemberRole, Player } from './models';
 import { isoDate } from './match-util';
+import { RotationPlan, generatePlan, planFits, toggleCell } from './rotation';
 import { newId, saveJson } from './storage';
 import { KEYS as K, loadState, normalizeState, requestPersistentStorage } from './persist';
 
@@ -251,23 +252,65 @@ export class CourtStore {
     if (m) this.updateMatch(matchId, { cars: m.cars.filter(c => c.id !== carId) });
   }
 
+  // ---------- rotation plan ----------
+
+  /** Priority for plans: players who started / played least this season first. */
+  private planOrder(playerIds: string[]): string[] {
+    return E.suggestStarters(playerIds, this.history(), playerIds.length);
+  }
+
+  private makePlan(playerIds: string[], settings: GameSettings, shiftsPerPeriod: number): RotationPlan {
+    return generatePlan({
+      playerIds: this.planOrder(playerIds),
+      shape: { periods: settings.periods, periodMinutes: settings.periodMinutes, onCourt: settings.onCourt, shiftsPerPeriod },
+    });
+  }
+
+  generateMatchPlan(matchId: string, playerIds: string[], settings: GameSettings, shiftsPerPeriod: number): void {
+    this.updateMatch(matchId, { plan: this.makePlan(playerIds, settings, shiftsPerPeriod) });
+  }
+
+  toggleMatchPlanCell(matchId: string, shift: number, playerId: string): void {
+    const m = this.matches().find(x => x.id === matchId);
+    if (!m?.plan) return;
+    this.updateMatch(matchId, { plan: toggleCell(m.plan, shift, playerId, this.roster().map(p => p.id)) });
+  }
+
+  clearMatchPlan(matchId: string): void {
+    this.updateMatch(matchId, { plan: undefined });
+  }
+
+  /** During a game: re-plan the rest from the minutes actually played. */
+  replanGame(): void {
+    this.mutate(g => E.replanRest(g));
+  }
+
   /** Start playing-time tracking for a match with the players who actually showed up. */
   startMatchGame(matchId: string, presentIds: string[], settings: GameSettings): void {
     const m = this.matches().find(x => x.id === matchId);
     if (!m) return;
-    const gameId = this.newGame(presentIds, settings, m.opponent, matchId);
+    let plan: E.PlanForGame | undefined;
+    if (m.plan) {
+      const ids = this.players().map(p => p.id).filter(id => presentIds.includes(id));
+      const shape = { periods: settings.periods, periodMinutes: settings.periodMinutes, onCourt: settings.onCourt, shiftsPerPeriod: m.plan.shiftsPerPeriod };
+      // A plan made for other players or another game length is redone for who is actually here.
+      const p = planFits(m.plan, ids, shape) ? m.plan : this.makePlan(ids, settings, m.plan.shiftsPerPeriod);
+      if (p !== m.plan) this.updateMatch(matchId, { plan: p });
+      plan = { shiftMs: (settings.periodMinutes * E.MINUTE) / p.shiftsPerPeriod, shiftsPerPeriod: p.shiftsPerPeriod, shifts: p.shifts };
+    }
+    const gameId = this.newGame(presentIds, settings, m.opponent, matchId, plan);
     this.showLiveGame();
     this.updateMatch(matchId, { gameId });
   }
 
   // ---------- game lifecycle ----------
 
-  newGame(presentIds: string[], settings: GameSettings, opponent: string, matchId?: string): string {
+  newGame(presentIds: string[], settings: GameSettings, opponent: string, matchId?: string, plan?: E.PlanForGame): string {
     // Only members who play get playing time — a coach-only member never goes on court.
     const players = this.roster().filter(p => p.plays && presentIds.includes(p.id));
     const starters = E.suggestStarters(players.map(p => p.id), this.history(), settings.onCourt);
     this.settings.set({ ...settings });
-    const game = E.createGame({ id: newId(), now: Date.now(), settings, players, starters, opponent });
+    const game = E.createGame({ id: newId(), now: Date.now(), settings, players, starters, opponent, plan });
     this.game.set(matchId ? { ...game, matchId } : game);
     this.viewingId.set(null);
     return game.id;

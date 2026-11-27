@@ -53,10 +53,44 @@ const EVEN_MS = 30_000;
       </div>
     </section>
 
+    @if (g.plan && g.status !== 'ready') {
+      <section class="plan-live" [class.stale]="stale()">
+        <div class="plan-live-head">
+          <strong>{{ i18n.t('plan.title') }}</strong>
+          @if (shift(); as sh) {
+            <span class="muted small-text">{{ i18n.t('live.planShift', { n: sh.index + 1, total: sh.count }) }}</span>
+          }
+        </div>
+        @if (nextChange(); as nc) {
+          <p class="plan-next">{{ i18n.t('live.planNext', { time: fmt(nc.atMs - elapsed()) }) }}</p>
+          @if (nc.inIds.length) {
+            <div class="plan-io">
+              <span class="io-label in">{{ i18n.t('live.planIn') }}</span>
+              <span>{{ names(nc.inIds) }}</span>
+            </div>
+            <div class="plan-io">
+              <span class="io-label out">{{ i18n.t('live.planOut') }}</span>
+              <span>{{ names(nc.outIds) }}</span>
+            </div>
+          } @else {
+            <p class="muted small-text">{{ i18n.t('live.noChange') }}</p>
+          }
+        } @else {
+          <p class="plan-next">{{ i18n.t('live.planLast') }}</p>
+        }
+        @if (stale()) {
+          <p class="small-text">{{ i18n.t('live.replanHint') }}</p>
+          <button class="primary small" type="button" (click)="store.replanGame()">{{ i18n.t('live.replan') }}</button>
+        } @else {
+          <button class="link small-text" type="button" (click)="store.replanGame()">{{ i18n.t('live.replan') }}</button>
+        }
+      </section>
+    }
+
     @if (showSuggestions()) {
       <section class="suggest" [class.due]="store.subDue()" role="status">
         <div class="section-head">
-          <h2>{{ store.subDue() ? i18n.t('live.subDue') : i18n.t('live.suggested') }}</h2>
+          <h2>{{ g.plan ? (store.subDue() ? i18n.t('live.planDue') : i18n.t('live.planSuggested')) : (store.subDue() ? i18n.t('live.subDue') : i18n.t('live.suggested')) }}</h2>
           <span class="muted small-text">{{ i18n.t('live.subSince', { time: sinceLastSub() }) }}</span>
         </div>
         <ul>
@@ -196,9 +230,16 @@ export class LiveComponent {
   });
 
   readonly suggestions = computed(() => E.suggestSubs(this.game()));
+  readonly shift = computed(() => E.currentShift(this.game()));
+  readonly nextChange = computed(() => E.nextPlannedChange(this.game()));
+  readonly elapsed = computed(() => E.totalElapsedMs(this.game()));
+  readonly stale = computed(() => E.planIsStale(this.game()));
+
   readonly showSuggestions = computed(() => {
     const s = this.game().status;
-    return this.suggestions().length > 0 && (this.store.subDue() || s === 'paused' || s === 'break');
+    if (this.suggestions().length === 0 || s === 'ready') return false;
+    // With a plan the suggestions are the plan's own changes — always worth showing.
+    return !!this.game().plan || this.store.subDue() || s === 'paused' || s === 'break';
   });
   readonly sinceLastSub = computed(() => E.formatClock(E.totalElapsedMs(this.game()) - this.game().lastSubAtMs));
   readonly lastSub = computed(() => this.game().subs.at(-1) ?? null);
@@ -233,6 +274,10 @@ export class LiveComponent {
     }
     return this.i18n.t(this.game().status === 'ready' ? 'live.readyHint' : 'live.tapHint');
   });
+
+  names(ids: string[]): string {
+    return ids.map(id => this.label(id)).join(', ');
+  }
 
   label(id: string): string {
     const p = this.byId().get(id);

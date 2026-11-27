@@ -19,6 +19,12 @@ published by `.github/workflows/pages.yml`. On Android: open it in Chrome → *A
   sheet, game clock, shot clock). *Away*: **Skjuts** — each driver and how many players their car
   takes, compared with the number of picked players (green when everyone has a seat, red with how
   many seats are missing). Coaches going to the match are picked too; anyone getting there on their own can be marked "Åker själv" and needs no seat; a player-coach counts once.
+- **Rotation plan (Bytesschema)** — on the match page's game day: a grid of players × shifts
+  (1–4 shifts per period) generated with even minutes (players who started/played least this season
+  get any extra shift), editable by tapping squares, with per-player minutes and an on-court count per
+  shift. During the game the plan drives the sub suggestions ("Byte enligt schemat!" at each shift
+  change, with In/Out lists and a countdown to the next change), and "Planera om resten" re-plans the
+  remaining shifts from the minutes actually played (injury, late arrival, plan not followed).
 - **Game day** — from the match page: uncheck no-shows, set periods × minutes, players on court and
   the sub reminder, then start playing-time tracking. Afterwards the match links to its summary.
 - **Fair starting lineup** — suggested from the season: fewest starts first, then fewest average minutes.
@@ -68,6 +74,7 @@ browser but can't be installed or run offline — that needs HTTPS.
   fully covered by `game-engine.spec.ts`.
 - `src/app/core/court.store.ts` — signal store: persistence, 250 ms tick, vibration, wake lock, archive.
 - `src/app/core/i18n/` — `en.ts` / `sv.ts` (a missing SV key is a type error).
+- `src/app/core/rotation.ts` — rotation plan generator and helpers (`rotation.spec.ts`).
 - `src/app/core/match-util.ts` — seat check, upcoming/past split, "still missing" checks (`match-util.spec.ts`).
 - `src/app/features/` — `team`, `match-list`, `match-detail`, `helper-list`, `live`, `summary`, `history`.
 - `src/app/core/dialog.service.ts` — in-app confirm/alert (native dialogs are suppressed in some hosts).
