@@ -230,4 +230,6 @@ export const sv: Record<TranslationKey, string> = {
   'live.noPlan': 'Inget bytesschema för den här matchen.',
   'live.createPlan': 'Skapa schema för resten',
   'live.planEditHint': 'Ändringar gäller från nu. Tryck på ett namn för att flytta in eller ut.',
+  'plan.redoPlan': 'Gör om schemat',
+  'live.planEditHintReady': 'Första passet är startuppställningen. Tryck på ett namn för att flytta in eller ut.',
 };

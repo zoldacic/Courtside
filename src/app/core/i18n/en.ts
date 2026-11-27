@@ -228,6 +228,8 @@ export const en = {
   'live.noPlan': 'No rotation plan for this game.',
   'live.createPlan': 'Make a plan for the rest',
   'live.planEditHint': 'Changes apply from now. Tap a name to move them on or off court.',
+  'plan.redoPlan': 'Redo the plan',
+  'live.planEditHintReady': 'The first shift is the starting lineup. Tap a name to move them on or off court.',
 } as const;
 
 export type TranslationKey = keyof typeof en;
