@@ -4,7 +4,7 @@
  * and so a game survives the app being closed: on reopen, `tick(game, Date.now())` catches up.
  */
 import { Game, GamePlan, GameSettings, Player, PlayerClock, PlayerSeasonStats, SubSuggestion } from './models';
-import { defaultShiftsPerPeriod, generatePlan, shiftCount, toggleCell } from './rotation';
+import { defaultShiftsPerPeriod, generatePlan, shiftCount, swapInShift, toggleCell } from './rotation';
 
 export const MINUTE = 60_000;
 
@@ -426,4 +426,14 @@ export function courtToPlan(game: Game): Game {
   const shifts = [...game.plan.shifts];
   shifts[0] = [...game.onCourt];
   return { ...game, plan: { ...game.plan, shifts } };
+}
+
+/** Swap two players in the current or a later shift of the plan (one step: one off, one on). */
+export function swapGamePlan(game: Game, shift: number, outId: string, inId: string): Game {
+  const now = currentShift(game);
+  if (!game.plan || !now || shift < now.index) return game;
+  const order = game.players.map(p => p.id);
+  const next = swapInShift({ shiftsPerPeriod: game.plan.shiftsPerPeriod, shifts: game.plan.shifts }, shift, outId, inId, order);
+  if (next.shifts === game.plan.shifts) return game;
+  return planToCourt({ ...game, plan: { ...game.plan, shifts: next.shifts } });
 }

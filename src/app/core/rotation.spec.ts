@@ -1,4 +1,4 @@
-import { badShifts, defaultShiftsPerPeriod, generatePlan, planFits, plannedMinutes, shiftCount, toggleCell } from './rotation';
+import { badShifts, defaultShiftsPerPeriod, generatePlan, planFits, plannedMinutes, shiftCount, swapInShift, toggleCell } from './rotation';
 
 const ids = (n: number) => Array.from({ length: n }, (_, i) => `p${i + 1}`);
 const shape = (o: Partial<{ periods: number; periodMinutes: number; onCourt: number; shiftsPerPeriod: number }> = {}) =>
@@ -94,5 +94,20 @@ describe('plan helpers', () => {
     expect(planFits(plan, ids(9), shape())).toBe(false); // p9 showed up but has no minutes
     expect(planFits(plan, ids(8), shape({ shiftsPerPeriod: 3 }))).toBe(false);
     expect(planFits(undefined, ids(8), shape())).toBe(false);
+  });
+});
+
+describe('swapInShift', () => {
+  const order = ['a', 'b', 'c', 'd', 'e', 'f', 'g'];
+  const plan = { shiftsPerPeriod: 2, shifts: [['a', 'b', 'c', 'd', 'e'], ['a', 'b', 'c', 'd', 'f']] };
+  it('takes one player off and puts another on in one step, keeping the head-count', () => {
+    const p = swapInShift(plan, 1, 'b', 'g', order);
+    expect(p.shifts[1]).toEqual(['a', 'c', 'd', 'f', 'g']);
+    expect(p.shifts[0]).toBe(plan.shifts[0]);
+  });
+  it('ignores swaps that are not one-on/one-off', () => {
+    expect(swapInShift(plan, 1, 'g', 'b', order)).toBe(plan); // g isn't on court
+    expect(swapInShift(plan, 1, 'a', 'b', order)).toBe(plan); // b already on
+    expect(swapInShift(plan, 9, 'a', 'g', order)).toBe(plan);
   });
 });

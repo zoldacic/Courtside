@@ -117,6 +117,15 @@ export function toggleCell(plan: RotationPlan, shift: number, id: string, order:
   return { ...plan, shifts };
 }
 
+/** Swap two players in one shift: `outId` goes to the bench, `inId` comes on. No-op unless that's a real swap. */
+export function swapInShift(plan: RotationPlan, shift: number, outId: string, inId: string, order: string[]): RotationPlan {
+  const s = plan.shifts[shift];
+  if (!s || !s.includes(outId) || s.includes(inId)) return plan;
+  const next = s.map(id => (id === outId ? inId : id));
+  const shifts = plan.shifts.map((x, i) => (i === shift ? order.filter(id => next.includes(id)) : x));
+  return { ...plan, shifts };
+}
+
 /** Does the plan cover exactly these players (everyone gets time, nobody missing) and this game shape? */
 export function planFits(plan: RotationPlan | undefined, playerIds: string[], shape: PlanShape): boolean {
   if (!plan || plan.shiftsPerPeriod !== shape.shiftsPerPeriod || plan.shifts.length !== shiftCount(shape)) return false;

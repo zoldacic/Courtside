@@ -63,7 +63,8 @@ import { badShifts, defaultShiftsPerPeriod, planFits, plannedMinutes, shiftMinut
 
         @if (view() === 'list') {
           <app-shift-list [shifts]="m.plan.shifts" [shiftsPerPeriod]="m.plan.shiftsPerPeriod" [periodMinutes]="settings().periodMinutes"
-            [onCourt]="settings().onCourt" [players]="rows()" (toggle)="store.toggleMatchPlanCell(m.id, $event.shift, $event.id)" />
+            [onCourt]="settings().onCourt" [players]="rows()" (toggle)="store.toggleMatchPlanCell(m.id, $event.shift, $event.id)"
+            (swap)="store.swapMatchPlan(m.id, $event.shift, $event.outId, $event.inId)" />
         } @else {
           <div class="plan-scroll">
             <table class="plan-grid">

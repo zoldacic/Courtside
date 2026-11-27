@@ -2,7 +2,7 @@ import { DestroyRef, Injectable, computed, effect, inject, signal } from '@angul
 import * as E from './game-engine';
 import { Car, Game, GameSettings, Helper, Match, MemberRole, Player } from './models';
 import { isoDate } from './match-util';
-import { RotationPlan, generatePlan, planFits, toggleCell } from './rotation';
+import { RotationPlan, generatePlan, planFits, swapInShift, toggleCell } from './rotation';
 import { newId, saveJson } from './storage';
 import { KEYS as K, loadState, normalizeState, requestPersistentStorage } from './persist';
 
@@ -276,6 +276,12 @@ export class CourtStore {
     this.updateMatch(matchId, { plan: toggleCell(m.plan, shift, playerId, this.roster().map(p => p.id)) });
   }
 
+  swapMatchPlan(matchId: string, shift: number, outId: string, inId: string): void {
+    const m = this.matches().find(x => x.id === matchId);
+    if (!m?.plan) return;
+    this.updateMatch(matchId, { plan: swapInShift(m.plan, shift, outId, inId, this.roster().map(p => p.id)) });
+  }
+
   clearMatchPlan(matchId: string): void {
     this.updateMatch(matchId, { plan: undefined });
   }
@@ -288,6 +294,10 @@ export class CourtStore {
   /** During a game: move a player on/off court in the current or a later shift of the plan. */
   toggleGamePlanCell(shift: number, playerId: string): void {
     this.mutate(g => E.toggleGamePlanCell(g, shift, playerId));
+  }
+
+  swapGamePlan(shift: number, outId: string, inId: string): void {
+    this.mutate(g => E.swapGamePlan(g, shift, outId, inId));
   }
 
   /** During a game without a plan: make one for the rest of the game. */

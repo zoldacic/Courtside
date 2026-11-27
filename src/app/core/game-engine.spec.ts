@@ -1,5 +1,5 @@
 import {
-  MINUTE, addPlayer, createPlanMidGame, sendOut, currentShift, toggleGamePlanCell, nextPlannedChange, planIsStale, plannedCourt, replanRest, averagePlayedMs, bench, createGame, finishGame, formatClock, isSubDue,
+  MINUTE, addPlayer, createPlanMidGame, sendOut, swapGamePlan, currentShift, toggleGamePlanCell, nextPlannedChange, planIsStale, plannedCourt, replanRest, averagePlayedMs, bench, createGame, finishGame, formatClock, isSubDue,
   markAvailable, markUnavailable, pauseClock, periodRemainingMs, seasonStats, sendIn, startClock,
   substitute, suggestStarters, suggestSubs, tick, totalElapsedMs, undoLastSub,
 } from './game-engine';
@@ -326,3 +326,21 @@ describe('plan before tip-off', () => {
     expect(g.plan!.shifts.every(s => s.length === 5)).toBe(true);
   });
 });
+
+describe('swapping in a running plan', () => {
+  const plan = { shiftMs: 5 * MINUTE, shiftsPerPeriod: 2, shifts: [['a', 'b', 'c', 'd', 'e'], ['a', 'b', 'f', 'g', 'e'], ['c', 'd', 'f', 'g', 'e'], ['a', 'b', 'c', 'd', 'f']] };
+  const make = () => createGame({ id: 'g', now: 0, settings: { periods: 2, periodMinutes: 10, onCourt: 5, subEveryMinutes: 4 }, players, starters: [], plan });
+
+  it('swaps in later shifts, not played ones', () => {
+    let g = tick(startClock(make(), 0), 6 * MINUTE);
+    expect(swapGamePlan(g, 0, 'a', 'f')).toBe(g);
+    g = swapGamePlan(g, 2, 'e', 'a');
+    expect(g.plan!.shifts[2]).toEqual(['a', 'c', 'd', 'f', 'g']);
+  });
+
+  it('before tip-off, swapping in the first shift changes the lineup on court', () => {
+    const g = swapGamePlan(make(), 0, 'a', 'g');
+    expect(g.onCourt).toEqual(['b', 'c', 'd', 'e', 'g']);
+  });
+});
+

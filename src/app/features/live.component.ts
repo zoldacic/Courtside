@@ -97,7 +97,8 @@ const EVEN_MS = 30_000;
           <p class="muted small-text plan-edit-hint">{{ i18n.t(g.status === 'ready' ? 'live.planEditHintReady' : 'live.planEditHint') }}</p>
           <app-shift-list [shifts]="g.plan.shifts" [shiftsPerPeriod]="g.plan.shiftsPerPeriod" [periodMinutes]="g.settings.periodMinutes"
             [onCourt]="g.settings.onCourt" [players]="planPlayers()" [fromIndex]="sh.index" [currentIndex]="sh.index"
-            (toggle)="store.toggleGamePlanCell($event.shift, $event.id)" />
+            (toggle)="store.toggleGamePlanCell($event.shift, $event.id)"
+            (swap)="store.swapGamePlan($event.shift, $event.outId, $event.inId)" />
         }
       </section>
     } @else if (!g.plan) {

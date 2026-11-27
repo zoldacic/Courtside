@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, inject, input, output } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, input, output, signal } from '@angular/core';
 import { I18nService } from '../core/i18n/i18n.service';
 import { formatClock, MINUTE } from '../core/game-engine';
 import { Player } from '../core/models';
@@ -6,7 +6,10 @@ import { shortNames } from '../core/names';
 
 /**
  * A rotation plan shown shift by shift — the phone-friendly view. Each shift lists who comes in
- * and goes out, and a chip per player (blue = on court, dashed = bench) that toggles on tap.
+ * and goes out, and a chip per player (blue = on court, dashed = bench).
+ *
+ * Changing a shift is one swap: tap the player going out, then the one coming in (either order).
+ * When a shift has the wrong head-count, a single tap adds or removes a player to fix it.
  * Used on the match page before the game and on the game screen during it.
  */
 @Component({
@@ -35,11 +38,20 @@ import { shortNames } from '../core/names';
               <div class="shift-change muted small-text">{{ i18n.t('live.noChange') }}</div>
             }
           }
+          @if (picked(); as pk) {
+            @if (pk.shift === i) {
+              <p class="pick-hint" role="status">
+                {{ i18n.t(s.includes(pk.id) ? 'plan.pickIn' : 'plan.pickOut', { name: short(pk.id) }) }}
+                <button class="link small-text" type="button" (click)="picked.set(null)">{{ i18n.t('live.cancelSelect') }}</button>
+              </p>
+            }
+          }
           <div class="shift-chips">
             @for (p of players(); track p.id) {
-              <button type="button" class="pchip" [class.on]="s.includes(p.id)" [attr.aria-pressed]="s.includes(p.id)"
+              <button type="button" class="pchip" [class.on]="s.includes(p.id)" [class.picked]="isPicked(i, p.id)"
+                [attr.aria-pressed]="s.includes(p.id)"
                 [attr.aria-label]="i18n.t('plan.cell', { name: p.name, n: i + 1 })"
-                (click)="toggle.emit({ shift: i, id: p.id })">
+                (click)="tap(i, p.id)">
                 @if (p.number) {
                   <span class="pchip-no">{{ p.number }}</span>
                 }
@@ -66,7 +78,47 @@ export class ShiftListComponent {
   /** Shift being played right now, highlighted. */
   readonly currentIndex = input(-1);
 
+  /** Add or remove one player (used to fix a shift's head-count). */
   readonly toggle = output<{ shift: number; id: string }>();
+  /** One player off, another on, in the same shift. */
+  readonly swap = output<{ shift: number; outId: string; inId: string }>();
+
+  /** First tap of a swap. */
+  readonly picked = signal<{ shift: number; id: string } | null>(null);
+
+  isPicked(shift: number, id: string): boolean {
+    const p = this.picked();
+    return !!p && p.shift === shift && p.id === id;
+  }
+
+  tap(shift: number, id: string): void {
+    const s = this.shifts()[shift] ?? [];
+    const on = s.includes(id);
+    const pick = this.picked();
+    if (pick && pick.shift === shift) {
+      if (pick.id === id) {
+        this.picked.set(null);
+        return;
+      }
+      const pickOn = s.includes(pick.id);
+      if (pickOn !== on) {
+        // One on court, one on the bench: swap them.
+        this.swap.emit({ shift, outId: pickOn ? pick.id : id, inId: pickOn ? id : pick.id });
+        this.picked.set(null);
+        return;
+      }
+      // Same side twice: switch the pick to the new player.
+      this.picked.set({ shift, id });
+      return;
+    }
+    // Wrong head-count: a single tap fixes it directly.
+    if ((!on && s.length < this.onCourt()) || (on && s.length > this.onCourt())) {
+      this.picked.set(null);
+      this.toggle.emit({ shift, id });
+      return;
+    }
+    this.picked.set({ shift, id });
+  }
 
   readonly visible = computed(() => this.shifts().map((_, i) => i).filter(i => i >= this.fromIndex()));
 
