@@ -2,18 +2,12 @@ import { DestroyRef, Injectable, computed, effect, inject, signal } from '@angul
 import * as E from './game-engine';
 import { Car, Game, GameSettings, Helper, Match, Player } from './models';
 import { isoDate } from './match-util';
-import { loadJson, newId, saveJson } from './storage';
+import { newId, saveJson } from './storage';
+import { KEYS as K, loadState, normalizeState, requestPersistentStorage } from './persist';
 
 export type Tab = 'matches' | 'team' | 'history';
 export type HelperList = 'kiosk' | 'table';
 
-const K = {
-  roster: 'cs.roster',
-  matches: 'cs.matches',
-  history: 'cs.history',
-  game: 'cs.game',
-  settings: 'cs.settings',
-} as const;
 
 const TICK_MS = 250;
 
@@ -31,16 +25,19 @@ interface Backup {
  */
 @Injectable({ providedIn: 'root' })
 export class CourtStore {
+  /** Everything saved on this phone, upgraded to the current format. */
+  private readonly saved = loadState();
+
   readonly tab = signal<Tab>('matches');
-  readonly roster = signal<Player[]>(loadJson(K.roster, []));
-  readonly matches = signal<Match[]>(loadJson(K.matches, []));
+  readonly roster = signal<Player[]>(this.saved.roster);
+  readonly matches = signal<Match[]>(this.saved.matches);
   /** Match open in the Matches tab. */
   readonly openMatchId = signal<string | null>(null);
   readonly openMatch = computed(() => this.matches().find(m => m.id === this.openMatchId()) ?? null);
   /** Finished games, newest first. */
-  readonly history = signal<Game[]>(loadJson(K.history, []));
-  readonly game = signal<Game | null>(loadJson(K.game, null));
-  readonly settings = signal<GameSettings>({ ...E.DEFAULT_SETTINGS, ...loadJson(K.settings, {}) });
+  readonly history = signal<Game[]>(this.saved.history);
+  readonly game = signal<Game | null>(this.saved.game);
+  readonly settings = signal<GameSettings>(this.saved.settings);
   /** Finished game being viewed from the History tab. */
   readonly viewingId = signal<string | null>(null);
 
@@ -56,6 +53,7 @@ export class CourtStore {
 
   constructor() {
     const destroyRef = inject(DestroyRef);
+    void requestPersistentStorage();
 
     // Catch up on time that passed while the app was closed.
     this.tickNow();
@@ -296,9 +294,11 @@ export class CourtStore {
     try {
       const b = JSON.parse(text) as Partial<Backup>;
       if (b.app !== 'courtside' || !Array.isArray(b.roster) || !Array.isArray(b.history)) return false;
-      this.roster.set(b.roster);
-      this.history.set(b.history);
-      this.matches.set(Array.isArray(b.matches) ? b.matches : []);
+      // Backups from older app versions go through the same upgrade as saved data.
+      const s = normalizeState({ roster: b.roster, history: b.history, matches: b.matches });
+      this.roster.set(s.roster);
+      this.history.set(s.history);
+      this.matches.set(s.matches);
       return true;
     } catch {
       return false;

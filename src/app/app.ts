@@ -9,6 +9,7 @@ import { LiveComponent } from './features/live.component';
 import { SummaryComponent } from './features/summary.component';
 import { HistoryComponent } from './features/history.component';
 import { DialogService } from './core/dialog.service';
+import { AppUpdateService } from './core/app-update.service';
 
 @Component({
   selector: 'app-root',
@@ -27,6 +28,13 @@ import { DialogService } from './core/dialog.service';
         {{ i18n.t('lang.switch') }}
       </button>
     </header>
+
+    @if (update.ready()) {
+      <div class="update-bar" role="status">
+        <span class="grow">{{ i18n.t('update.ready') }}</span>
+        <button class="small update-btn" type="button" (click)="update.apply()">{{ i18n.t('update.apply') }}</button>
+      </div>
+    }
 
     <main class="content">
       @switch (store.tab()) {
@@ -82,6 +90,7 @@ export class App {
   readonly store = inject(CourtStore);
   readonly i18n = inject(I18nService);
   readonly dialog = inject(DialogService);
+  readonly update = inject(AppUpdateService);
 
   /** Which screen is showing; jump to the top whenever it changes. */
   private readonly screen = computed(() => {
@@ -92,6 +101,10 @@ export class App {
 
   constructor() {
     this.i18n.setLang(this.i18n.lang());
+    this.update.init(() => {
+      const g = this.store.game();
+      return !g || g.status === 'ready' || g.status === 'finished';
+    });
     effect(() => {
       this.screen();
       window.scrollTo({ top: 0 });

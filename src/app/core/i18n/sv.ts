@@ -7,6 +7,8 @@ export const sv: Record<TranslationKey, string> = {
   'tab.history': 'Säsong',
   'lang.switch': 'English',
   'dialog.ok': 'OK',
+  'update.ready': 'Ny version finns. Allt du lagt in finns kvar.',
+  'update.apply': 'Uppdatera',
   'dialog.cancel': 'Avbryt',
 
   'team.title': 'Spelare',

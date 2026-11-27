@@ -5,6 +5,8 @@ export const en = {
   'tab.history': 'Season',
   'lang.switch': 'Svenska',
   'dialog.ok': 'OK',
+  'update.ready': 'New version available. Your data is kept.',
+  'update.apply': 'Update',
   'dialog.cancel': 'Cancel',
 
   'team.title': 'Players',

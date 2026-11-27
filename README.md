@@ -38,6 +38,18 @@ published by `.github/workflows/pages.yml`. On Android: open it in Chrome → *A
 
 All data stays on the device (localStorage). No account, no server.
 
+### Your data across updates
+Updates replace only the app's code; what the coach has entered stays on the phone.
+- `core/persist.ts` loads every saved record through normalizers, so data saved by any older version
+  keeps working (missing fields get defaults). Stored data carries a schema version (`cs.schema`);
+  before an upgrade the untouched data is copied to `cs.snapshot.v<old>` (last 3 kept).
+- A value that can't be read is moved to `cs.corrupt.<key>.<time>` instead of being overwritten.
+- The app asks the browser for persistent storage, so Android won't clear it when space runs low.
+- New versions load by themselves at start-up; during a game (or once the coach is using the app) a
+  banner offers *Uppdatera* instead, so nothing is interrupted.
+- Only clearing Chrome's site data or uninstalling the app (and choosing to delete its data) removes
+  it — use *Säsong → Säkerhetskopia → Exportera* now and then.
+
 ## Commands (run from this folder)
 ```bash
 npm install          # .npmrc sets legacy-peer-deps (npm's peer resolver chokes on this tree otherwise)
