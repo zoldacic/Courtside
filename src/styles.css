@@ -625,3 +625,34 @@ html { overflow-x: clip; }
 .plan-live .link { padding: 6px 0 0; min-height: 0; }
 .plan-grid .pg-name { max-width: 104px; box-shadow: 6px 0 6px -6px rgba(0, 0, 0, 0.35); }
 .pg-cell { width: 28px; height: 28px; }
+
+/* ---------- rotation plan: phone-first shift list ---------- */
+.plan-minutes { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0 10px; }
+.pm-chip { display: inline-flex; gap: 6px; align-items: baseline; padding: 3px 10px; border-radius: 999px; background: var(--surface-2); font-size: 0.8rem; }
+.pm-chip strong { font-variant-numeric: tabular-nums; }
+.plan-view { margin-bottom: 10px; }
+.plan-view button { min-height: 40px; font-size: 0.9rem; }
+.shift-list { list-style: none; margin: 0 0 10px; padding: 0; display: grid; gap: 8px; }
+.shift { padding: 10px 10px 12px; border-radius: 12px; border: 1px solid var(--border); background: var(--bg); }
+.shift.pbreak { margin-top: 8px; }
+.shift-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-variant-numeric: tabular-nums; }
+.shift-count { font-weight: 800; font-size: 0.85rem; color: var(--ok); }
+.shift-count.bad { color: var(--danger); }
+.shift-change { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 3px 8px; align-items: baseline; margin: 6px 0 2px; font-size: 0.85rem; font-weight: 600; }
+.shift-change .io-names { min-width: 0; }
+.shift-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.pchip {
+  display: inline-flex; align-items: center; gap: 5px;
+  min-height: 40px; padding: 0 12px;
+  border-radius: 999px; border: 1.5px dashed var(--border);
+  background: transparent; color: var(--muted);
+  font: inherit; font-size: 0.9rem; font-weight: 600; cursor: pointer;
+}
+.pchip.on { border-style: solid; border-color: var(--brand); background: var(--brand); color: var(--brand-ink); }
+.pchip-no { font-size: 0.7rem; font-weight: 800; opacity: 0.8; font-variant-numeric: tabular-nums; }
+.stepper output { white-space: nowrap; }
+@media (max-width: 400px) {
+  .stepper { padding: 8px 10px; }
+  .stepper-row .icon-btn { width: 36px; height: 36px; }
+  .stepper output { font-size: 1.05rem; }
+}

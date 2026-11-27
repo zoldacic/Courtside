@@ -194,7 +194,7 @@ export const en = {
   'match.removeOwnWay': '{name} needs a ride',
   'match.markOwnWay': '{name} is getting there on their own',
   'plan.title': 'Rotation plan',
-  'plan.hint': 'Plan who plays when. Equal minutes are worked out for you — tap a square to change it.',
+  'plan.hint': 'Plan who plays when. Equal minutes are worked out for you — tap a name to move them on or off court.',
   'plan.shiftsPerPeriod': 'Shifts per period',
   'plan.shiftLen': '{len} per shift',
   'plan.create': 'Make rotation plan',
@@ -218,6 +218,10 @@ export const en = {
   'live.replan': 'Re-plan the rest',
   'live.replanHint': 'Someone can’t play or arrived late — re-plan the rest so minutes even out.',
   'live.noChange': 'No change',
+  'plan.minutesTitle': 'Minutes per player',
+  'plan.viewList': 'Shift by shift',
+  'plan.viewTable': 'Table',
+  'plan.shiftLabel': '{period} · {from}–{to}',
 } as const;
 
 export type TranslationKey = keyof typeof en;

@@ -196,7 +196,7 @@ export const sv: Record<TranslationKey, string> = {
   'match.removeOwnWay': '{name} behöver skjuts',
   'match.markOwnWay': '{name} tar sig dit själv',
   'plan.title': 'Bytesschema',
-  'plan.hint': 'Planera vem som spelar när. Lika speltid räknas fram åt dig — tryck i en ruta för att ändra.',
+  'plan.hint': 'Planera vem som spelar när. Lika speltid räknas fram åt dig — tryck på ett namn för att flytta in eller ut.',
   'plan.shiftsPerPeriod': 'Pass per period',
   'plan.shiftLen': '{len} per pass',
   'plan.create': 'Skapa bytesschema',
@@ -220,4 +220,8 @@ export const sv: Record<TranslationKey, string> = {
   'live.replan': 'Planera om resten',
   'live.replanHint': 'Någon kan inte spela eller kom sent — planera om resten så speltiden blir jämn.',
   'live.noChange': 'Inget byte',
+  'plan.minutesTitle': 'Minuter per spelare',
+  'plan.viewList': 'Pass för pass',
+  'plan.viewTable': 'Tabell',
+  'plan.shiftLabel': '{period} · {from}–{to}',
 };
