@@ -131,7 +131,7 @@ export function substitute(game: Game, outId: string, inId: string): Game {
   const onCourt = [...game.onCourt];
   onCourt[slot] = inId;
   // Before tip-off a swap just changes the starting lineup — it isn't a substitution.
-  if (game.status === 'ready') return { ...game, onCourt, starters: onCourt };
+  if (game.status === 'ready') return courtToPlan({ ...game, onCourt, starters: onCourt });
   const at = totalElapsedMs(game);
   return {
     ...game,
@@ -149,23 +149,23 @@ export function substitute(game: Game, outId: string, inId: string): Game {
 /** Put a bench player on the court without taking anyone off (court not full, e.g. at start). */
 export function sendIn(game: Game, inId: string): Game {
   if (game.onCourt.length >= game.settings.onCourt || !bench(game).includes(inId)) return game;
-  return {
+  return courtToPlan({
     ...game,
     onCourt: [...game.onCourt, inId],
     clocks: { ...game.clocks, [inId]: { ...game.clocks[inId], stintMs: 0 } },
     starters: game.status === 'ready' ? [...game.starters, inId] : game.starters,
-  };
+  });
 }
 
 /** Take a court player off without a replacement (only allowed before tip-off, or if the bench is empty). */
 export function sendOut(game: Game, outId: string): Game {
   if (!game.onCourt.includes(outId)) return game;
-  return {
+  return courtToPlan({
     ...game,
     onCourt: game.onCourt.filter(id => id !== outId),
     clocks: { ...game.clocks, [outId]: { ...game.clocks[outId], stintMs: 0 } },
     starters: game.status === 'ready' ? game.starters.filter(id => id !== outId) : game.starters,
-  };
+  });
 }
 
 /** Reverse the last substitution (time already played is kept — it really was played). */
@@ -388,7 +388,7 @@ export function replanRest(game: Game): Game {
     // Shifts before `from` are already counted in the minutes played.
     playedShifts,
   });
-  return { ...game, plan: { ...plan, shifts: next.shifts } };
+  return planToCourt({ ...game, plan: { ...plan, shifts: next.shifts } });
 }
 
 /** Edit the plan during a game: only the current and later shifts can change. */
@@ -397,7 +397,7 @@ export function toggleGamePlanCell(game: Game, shift: number, id: string): Game 
   if (!game.plan || !now || shift < now.index || !game.players.some(p => p.id === id)) return game;
   const order = game.players.map(p => p.id);
   const next = toggleCell({ shiftsPerPeriod: game.plan.shiftsPerPeriod, shifts: game.plan.shifts }, shift, id, order);
-  return { ...game, plan: { ...game.plan, shifts: next.shifts } };
+  return planToCourt({ ...game, plan: { ...game.plan, shifts: next.shifts } });
 }
 
 /** No plan yet? Make one for the rest of the game, starting from who is on court now. */
@@ -408,4 +408,22 @@ export function createPlanMidGame(game: Game, shiftsPerPeriod = defaultShiftsPer
   // Shifts already played are left empty — the minutes actually played are what count.
   const blank: Game = { ...game, plan: { shiftMs, shiftsPerPeriod, shifts: Array.from({ length: total }, () => []) } };
   return replanRest(blank);
+}
+
+/**
+ * Before tip-off the plan's first shift *is* the starting lineup. These keep the two in step:
+ * editing the plan moves players on/off court, and changing the lineup on court updates the plan.
+ */
+export function planToCourt(game: Game): Game {
+  if (game.status !== 'ready' || !game.plan) return game;
+  // Exactly the plan's first shift (no auto-fill): a gap stays visible for the coach to fill.
+  const court = (game.plan.shifts[0] ?? []).filter(id => game.available.includes(id)).slice(0, game.settings.onCourt);
+  return { ...game, onCourt: court, starters: court };
+}
+
+export function courtToPlan(game: Game): Game {
+  if (game.status !== 'ready' || !game.plan || game.plan.shifts.length === 0) return game;
+  const shifts = [...game.plan.shifts];
+  shifts[0] = [...game.onCourt];
+  return { ...game, plan: { ...game.plan, shifts } };
 }

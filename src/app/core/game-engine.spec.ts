@@ -1,5 +1,5 @@
 import {
-  MINUTE, addPlayer, createPlanMidGame, currentShift, toggleGamePlanCell, nextPlannedChange, planIsStale, plannedCourt, replanRest, averagePlayedMs, bench, createGame, finishGame, formatClock, isSubDue,
+  MINUTE, addPlayer, createPlanMidGame, sendOut, currentShift, toggleGamePlanCell, nextPlannedChange, planIsStale, plannedCourt, replanRest, averagePlayedMs, bench, createGame, finishGame, formatClock, isSubDue,
   markAvailable, markUnavailable, pauseClock, periodRemainingMs, seasonStats, sendIn, startClock,
   substitute, suggestStarters, suggestSubs, tick, totalElapsedMs, undoLastSub,
 } from './game-engine';
@@ -293,3 +293,36 @@ describe('creating a plan in the middle of a game', () => {
   });
 });
 
+
+describe('plan before tip-off', () => {
+  const plan = { shiftMs: 5 * MINUTE, shiftsPerPeriod: 2, shifts: [['a', 'b', 'c', 'd', 'e'], ['a', 'b', 'f', 'g', 'e'], ['c', 'd', 'f', 'g', 'e'], ['a', 'b', 'c', 'd', 'f']] };
+  const ready = () => createGame({
+    id: 'g', now: 0, settings: { periods: 2, periodMinutes: 10, onCourt: 5, subEveryMinutes: 4 }, players, starters: [], plan,
+  });
+
+  it('editing the first shift changes the starting lineup', () => {
+    let g = ready();
+    g = toggleGamePlanCell(g, 0, 'a'); // a off → plan has 4, court filled from the bench
+    expect(g.plan!.shifts[0]).toEqual(['b', 'c', 'd', 'e']);
+    expect(g.onCourt).toEqual(['b', 'c', 'd', 'e']); // the gap shows on court too
+    g = toggleGamePlanCell(g, 0, 'g');
+    expect(g.onCourt).toEqual(['b', 'c', 'd', 'e', 'g']);
+    expect(g.starters).toEqual(g.onCourt);
+  });
+
+  it('changing the lineup on court updates the first shift of the plan', () => {
+    let g = substitute(ready(), 'a', 'f');
+    expect(g.plan!.shifts[0]).toEqual(['f', 'b', 'c', 'd', 'e']);
+    g = sendOut(g, 'b');
+    expect(g.plan!.shifts[0]).toEqual(['f', 'c', 'd', 'e']);
+    expect(g.plan!.shifts[1]).toEqual(plan.shifts[1]);
+  });
+
+  it('a plan made before tip-off sets the starting lineup', () => {
+    const g = createPlanMidGame(createGame({
+      id: 'g', now: 0, settings: { periods: 2, periodMinutes: 10, onCourt: 5, subEveryMinutes: 4 }, players, starters: ['a', 'b', 'c', 'd', 'e'],
+    }), 2);
+    expect(g.onCourt).toEqual(g.plan!.shifts[0]);
+    expect(g.plan!.shifts.every(s => s.length === 5)).toBe(true);
+  });
+});

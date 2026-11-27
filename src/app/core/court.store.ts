@@ -330,7 +330,7 @@ export class CourtStore {
     this.mutate(g => {
       if (g.status !== 'ready') return g;
       const onCourt = E.suggestStarters(g.available, this.history(), g.settings.onCourt);
-      return { ...g, onCourt, starters: onCourt };
+      return E.courtToPlan({ ...g, onCourt, starters: onCourt });
     });
   }
 

@@ -56,7 +56,7 @@ const EVEN_MS = 30_000;
       </div>
     </section>
 
-    @if (g.plan && g.status !== 'ready') {
+    @if (g.plan) {
       <section class="plan-live" [class.stale]="stale()">
         <div class="plan-live-head">
           <strong>{{ i18n.t('plan.title') }}</strong>
@@ -100,7 +100,7 @@ const EVEN_MS = 30_000;
             (toggle)="store.toggleGamePlanCell($event.shift, $event.id)" />
         }
       </section>
-    } @else if (!g.plan && g.status !== 'ready') {
+    } @else if (!g.plan) {
       <section class="plan-live none">
         <span class="muted small-text grow">{{ i18n.t('live.noPlan') }}</span>
         <button class="ghost small" type="button" (click)="createPlan()">{{ i18n.t('live.createPlan') }}</button>
