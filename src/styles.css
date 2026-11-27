@@ -656,3 +656,11 @@ html { overflow-x: clip; }
   .stepper-row .icon-btn { width: 36px; height: 36px; }
   .stepper output { font-size: 1.05rem; }
 }
+.hero-shortcut {
+  margin-top: 12px;
+  min-height: 40px; padding: 0 16px;
+  border: 0; border-radius: 999px;
+  background: #ffffff; color: var(--brand-deep);
+  font: inherit; font-weight: 800; font-size: 0.9rem; cursor: pointer;
+}
+app-rotation-plan { display: block; }

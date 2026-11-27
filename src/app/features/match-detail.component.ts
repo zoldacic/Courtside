@@ -31,6 +31,11 @@ interface Stepper {
       <span class="ha-big">{{ i18n.t(m.home ? 'matches.home' : 'matches.away') }}</span>
       <h1>{{ m.opponent || i18n.t('matches.noOpponent') }}</h1>
       <p>{{ i18n.matchDate(m.date) }}{{ m.time ? ' · ' + m.time : '' }}{{ m.location ? ' · ' + m.location : '' }}</p>
+      @if (canPlan()) {
+        <button class="hero-shortcut" type="button" (click)="goToPlan()">
+          {{ m.plan ? '✓ ' : '' }}{{ i18n.t('plan.title') }} ↓
+        </button>
+      }
     </section>
 
     <!-- Basics -->
@@ -199,7 +204,7 @@ interface Stepper {
     }
 
     <!-- Game day -->
-    <section class="card gameday">
+    <section class="card gameday" id="gameday">
       <h2>{{ i18n.t('match.gameDay') }}</h2>
       @if (isLiveHere()) {
         <button class="primary big block" type="button" (click)="store.showLiveGame()">{{ i18n.t('matches.openLive') }}</button>
@@ -243,7 +248,7 @@ interface Stepper {
           }
         </div>
         @if (!tooFew()) {
-          <app-rotation-plan [match]="m" [playerIds]="presentIds()" [settings]="settings()" />
+          <app-rotation-plan id="rotation-plan" [match]="m" [playerIds]="presentIds()" [settings]="settings()" />
         }
         @if (tooFew()) {
           <p class="warn">{{ i18n.t('setup.tooFew', { n: settings().onCourt }) }}</p>
@@ -318,6 +323,15 @@ export class MatchDetailComponent {
   });
 
   readonly isLiveHere = computed(() => this.store.liveGame()?.matchId === this.match().id);
+
+  /** The plan can still be made or edited: not played, not being played, no other game running. */
+  readonly canPlan = computed(() => !this.isLiveHere() && !this.summaryGame() && !this.otherGameRunning() && this.matchPlayers().length > 0);
+
+  /** Jump to the rotation plan (or to game day, where it explains what's missing). */
+  goToPlan(): void {
+    const target = document.getElementById('rotation-plan') ?? document.getElementById('gameday');
+    target?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
 
   readonly otherGameRunning = computed(() => {
     const g = this.store.game();
