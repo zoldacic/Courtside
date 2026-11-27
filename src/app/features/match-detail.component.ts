@@ -1,0 +1,303 @@
+import { ChangeDetectionStrategy, Component, computed, inject, input, linkedSignal, signal } from '@angular/core';
+import { CourtStore } from '../core/court.store';
+import { DialogService } from '../core/dialog.service';
+import { I18nService } from '../core/i18n/i18n.service';
+import { TranslationKey } from '../core/i18n/en';
+import { carCheck } from '../core/match-util';
+import { GameSettings, Match } from '../core/models';
+import { HelperListComponent } from './helper-list.component';
+
+interface Stepper {
+  key: keyof GameSettings;
+  label: TranslationKey;
+  min: number;
+  max: number;
+  unit: boolean;
+}
+
+@Component({
+  selector: 'app-match-detail',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  imports: [HelperListComponent],
+  template: `
+    @let m = match();
+    <button class="link back" type="button" (click)="store.openMatchId.set(null)">‹ {{ i18n.t('match.back') }}</button>
+
+    <section class="match-hero" [class.away]="!m.home">
+      <span class="ha-big">{{ i18n.t(m.home ? 'matches.home' : 'matches.away') }}</span>
+      <h1>{{ m.opponent || i18n.t('matches.noOpponent') }}</h1>
+      <p>{{ i18n.matchDate(m.date) }}{{ m.time ? ' · ' + m.time : '' }}{{ m.location ? ' · ' + m.location : '' }}</p>
+    </section>
+
+    <!-- Basics -->
+    <section class="card">
+      <label class="field">
+        <span>{{ i18n.t('match.opponent') }}</span>
+        <input id="m-opponent" #opp [value]="m.opponent" maxlength="40" (input)="patch({ opponent: opp.value })" />
+      </label>
+      <div class="field-row">
+        <label class="field">
+          <span>{{ i18n.t('match.date') }}</span>
+          <input id="m-date" #date type="date" [value]="m.date" (change)="date.value && patch({ date: date.value })" />
+        </label>
+        <label class="field">
+          <span>{{ i18n.t('match.time') }}</span>
+          <input id="m-time" #time type="time" [value]="m.time" (change)="patch({ time: time.value })" />
+        </label>
+      </div>
+      <label class="field">
+        <span>{{ i18n.t('match.location') }}</span>
+        <input id="m-location" #loc [value]="m.location" maxlength="60" [placeholder]="i18n.t('match.locationHint')"
+          (input)="patch({ location: loc.value })" />
+      </label>
+      <div class="field">
+        <span id="ha-label">{{ i18n.t('match.homeAway') }}</span>
+        <div class="segmented" role="group" aria-labelledby="ha-label">
+          <button type="button" [class.on]="m.home" [attr.aria-pressed]="m.home" (click)="patch({ home: true })">
+            {{ i18n.t('matches.home') }}
+          </button>
+          <button type="button" [class.on]="!m.home" [attr.aria-pressed]="!m.home" (click)="patch({ home: false })">
+            {{ i18n.t('matches.away') }}
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Players -->
+    <section class="card">
+      <div class="section-head">
+        <h2>{{ i18n.t('match.players') }}</h2>
+        <span class="count-pill">{{ m.playerIds.length }}</span>
+      </div>
+      @if (!store.roster().length) {
+        <p class="muted">{{ i18n.t('match.noRoster') }}</p>
+        <button class="ghost" type="button" (click)="store.tab.set('team')">{{ i18n.t('setup.goTeam') }}</button>
+      } @else {
+        <div class="row-between">
+          <span class="muted small-text">{{ i18n.t('match.playersCount', { count: m.playerIds.length, total: store.roster().length }) }}</span>
+          <span>
+            <button class="ghost small" type="button" (click)="store.setAllMatchPlayers(m.id, true)">{{ i18n.t('match.all') }}</button>
+            <button class="ghost small" type="button" (click)="store.setAllMatchPlayers(m.id, false)">{{ i18n.t('match.none') }}</button>
+          </span>
+        </div>
+        <ul class="checklist">
+          @for (p of store.roster(); track p.id) {
+            <li>
+              <label [class.checked]="m.playerIds.includes(p.id)">
+                <input type="checkbox" [checked]="m.playerIds.includes(p.id)" (change)="store.toggleMatchPlayer(m.id, p.id)" />
+                <span class="jersey">{{ p.number || '–' }}</span>
+                <span class="name">{{ p.name }}</span>
+              </label>
+            </li>
+          }
+        </ul>
+      }
+    </section>
+
+    <!-- Home: duties / Away: cars -->
+    @if (m.home) {
+      <section class="card">
+        <app-helper-list [matchId]="m.id" list="kiosk" [helpers]="m.kiosk"
+          [title]="i18n.t('match.kiosk')" [hint]="i18n.t('match.kioskHint')" />
+      </section>
+      <section class="card">
+        <app-helper-list [matchId]="m.id" list="table" [helpers]="m.table"
+          [title]="i18n.t('match.table')" [hint]="i18n.t('match.tableHint')" />
+      </section>
+    } @else {
+      <section class="card">
+        <div class="duty-head">
+          <h3>{{ i18n.t('match.cars') }}</h3>
+          <span class="count-pill" [class.zero]="!m.cars.length">{{ m.cars.length }}</span>
+        </div>
+        <p class="muted small-text">{{ i18n.t('match.carsHint') }}</p>
+
+        @let cc = cars();
+        <div class="seat-status" [class.short]="cc.spare < 0" [class.ok]="cc.spare >= 0 && m.cars.length > 0" role="status">
+          <div class="seat-dots" aria-hidden="true">
+            @for (i of seatDots(); track $index) {
+              <span class="seat" [class.seated]="i === 'seated'" [class.unseated]="i === 'unseated'" [class.spare]="i === 'spare'"></span>
+            }
+          </div>
+          <p>{{ carText() }}</p>
+        </div>
+
+        <ul class="cars">
+          @for (c of m.cars; track c.id) {
+            <li>
+              <span class="car-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24"><path d="M5 17h14M5 17a2 2 0 1 0 4 0m6 0a2 2 0 1 0 4 0M3 17v-4l2-5h14l2 5v4M5 13h14" /></svg>
+              </span>
+              <span class="grow"><strong>{{ c.driver }}</strong><br /><span class="muted small-text">{{ c.seats === 1 ? i18n.t('match.seatsOne') : i18n.t('match.seatsN', { n: c.seats }) }}</span></span>
+              <button class="icon-btn round" type="button" [disabled]="c.seats <= 0" (click)="store.setCarSeats(m.id, c.id, c.seats - 1)"
+                [attr.aria-label]="i18n.t('match.decreaseSeats', { name: c.driver })">−</button>
+              <output class="seat-count">{{ c.seats }}</output>
+              <button class="icon-btn round" type="button" [disabled]="c.seats >= 8" (click)="store.setCarSeats(m.id, c.id, c.seats + 1)"
+                [attr.aria-label]="i18n.t('match.increaseSeats', { name: c.driver })">+</button>
+              <button class="icon-btn" type="button" (click)="store.removeCar(m.id, c.id)" [attr.aria-label]="i18n.t('match.remove', { name: c.driver })">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" /></svg>
+              </button>
+            </li>
+          }
+        </ul>
+        <form class="inline-add" (submit)="addCar($event, driver, seats)">
+          <input #driver id="car-driver" class="grow" maxlength="40" [placeholder]="i18n.t('match.driver')" [attr.aria-label]="i18n.t('match.driver')" />
+          <input #seats id="car-seats" class="num-input" type="number" inputmode="numeric" min="0" max="8" value="3"
+            [attr.aria-label]="i18n.t('match.seats')" />
+          <button class="primary small" type="submit">{{ i18n.t('match.add') }}</button>
+        </form>
+      </section>
+    }
+
+    <!-- Game day -->
+    <section class="card gameday">
+      <h2>{{ i18n.t('match.gameDay') }}</h2>
+      @if (summaryGame(); as g) {
+        <button class="primary block" type="button" (click)="openSummary(g.id)">{{ i18n.t('match.viewSummary') }}</button>
+      } @else if (otherGameRunning()) {
+        <p class="warn">{{ i18n.t('match.otherGame') }}</p>
+      } @else if (m.playerIds.length) {
+        <p class="muted small-text">{{ i18n.t('match.startHint') }}</p>
+        <ul class="checklist compact">
+          @for (p of matchPlayers(); track p.id) {
+            <li>
+              <label [class.checked]="present().includes(p.id)">
+                <input type="checkbox" [checked]="present().includes(p.id)" (change)="togglePresent(p.id)" />
+                <span class="jersey">{{ p.number || '–' }}</span>
+                <span class="name">{{ p.name }}</span>
+              </label>
+            </li>
+          }
+        </ul>
+        <div class="steppers">
+          @for (s of steppers; track s.key) {
+            <div class="stepper">
+              <span class="stepper-label">{{ i18n.t(s.label) }}</span>
+              <div class="stepper-row">
+                <button type="button" class="icon-btn round" (click)="bump(s, -1)" [disabled]="settings()[s.key] <= s.min"
+                  [attr.aria-label]="i18n.t('setup.decrease', { label: i18n.t(s.label) })">−</button>
+                <output>
+                  @if (s.key === 'subEveryMinutes' && settings()[s.key] === 0) {
+                    {{ i18n.t('setup.subOff') }}
+                  } @else if (s.unit) {
+                    {{ i18n.t('setup.minutes', { n: settings()[s.key] }) }}
+                  } @else {
+                    {{ settings()[s.key] }}
+                  }
+                </output>
+                <button type="button" class="icon-btn round" (click)="bump(s, 1)" [disabled]="settings()[s.key] >= s.max"
+                  [attr.aria-label]="i18n.t('setup.increase', { label: i18n.t(s.label) })">+</button>
+              </div>
+            </div>
+          }
+        </div>
+        @if (tooFew()) {
+          <p class="warn">{{ i18n.t('setup.tooFew', { n: settings().onCourt }) }}</p>
+        }
+        <button class="primary big block" type="button" [disabled]="tooFew()" (click)="start()">
+          {{ i18n.t('match.startTracking') }}
+        </button>
+      } @else {
+        <p class="muted">{{ i18n.t('issue.noPlayers') }}</p>
+      }
+    </section>
+
+    <button class="danger block delete-match" type="button" (click)="remove()">{{ i18n.t('match.delete') }}</button>
+  `,
+})
+export class MatchDetailComponent {
+  readonly store = inject(CourtStore);
+  readonly i18n = inject(I18nService);
+  private readonly dialog = inject(DialogService);
+
+  readonly match = input.required<Match>();
+
+  readonly matchPlayers = computed(() => {
+    const ids = new Set(this.match().playerIds);
+    return this.store.roster().filter(p => ids.has(p.id));
+  });
+
+  /** Who actually showed up — starts as everyone called up, re-syncs if the call-up changes. */
+  readonly present = linkedSignal(() => this.match().playerIds);
+  readonly settings = signal<GameSettings>({ ...this.store.settings() });
+  readonly tooFew = computed(() => this.present().length < this.settings().onCourt);
+
+  readonly cars = computed(() => carCheck(this.match()));
+
+  /** One dot per seat or player: seated players, players without a seat, empty seats. */
+  readonly seatDots = computed(() => {
+    const { seats, players } = this.cars();
+    const dots: ('seated' | 'unseated' | 'spare')[] = [];
+    for (let i = 0; i < Math.max(seats, players); i++) {
+      dots.push(i < players ? (i < seats ? 'seated' : 'unseated') : 'spare');
+    }
+    return dots;
+  });
+
+  readonly carText = computed(() => {
+    const { seats, players, spare } = this.cars();
+    if (!this.match().cars.length) return this.i18n.t('match.carNone', { players });
+    if (spare < 0) return this.i18n.t('match.carShort', { seats, players, short: -spare });
+    if (spare === 0) return this.i18n.t('match.carOk', { seats, players });
+    return this.i18n.t('match.carSpare', { seats, players, spare });
+  });
+
+  readonly summaryGame = computed(() => {
+    const id = this.match().gameId;
+    return id ? this.store.history().find(g => g.id === id) ?? null : null;
+  });
+
+  readonly otherGameRunning = computed(() => {
+    const g = this.store.game();
+    return !!g && g.status !== 'finished' && g.matchId !== this.match().id;
+  });
+
+  readonly steppers: Stepper[] = [
+    { key: 'periods', label: 'setup.periods', min: 1, max: 8, unit: false },
+    { key: 'periodMinutes', label: 'setup.periodMinutes', min: 1, max: 30, unit: true },
+    { key: 'onCourt', label: 'setup.onCourt', min: 1, max: 5, unit: false },
+    { key: 'subEveryMinutes', label: 'setup.subEvery', min: 0, max: 20, unit: true },
+  ];
+
+  patch(p: Partial<Omit<Match, 'id'>>): void {
+    this.store.updateMatch(this.match().id, p);
+  }
+
+  addCar(e: Event, driver: HTMLInputElement, seats: HTMLInputElement): void {
+    e.preventDefault();
+    if (!driver.value.trim()) {
+      driver.focus();
+      return;
+    }
+    const n = Math.min(8, Math.max(0, Number(seats.value) || 0));
+    this.store.addCar(this.match().id, driver.value, n);
+    driver.value = '';
+    seats.value = '3';
+    driver.focus();
+  }
+
+  togglePresent(id: string): void {
+    this.present.update(p => (p.includes(id) ? p.filter(x => x !== id) : [...p, id]));
+  }
+
+  bump(s: Stepper, dir: 1 | -1): void {
+    this.settings.update(cur => ({ ...cur, [s.key]: Math.min(s.max, Math.max(s.min, cur[s.key] + dir)) }));
+  }
+
+  start(): void {
+    if (this.tooFew()) return;
+    const ids = this.match().playerIds.filter(id => this.present().includes(id));
+    this.store.startMatchGame(this.match().id, ids, this.settings());
+  }
+
+  openSummary(gameId: string): void {
+    this.store.viewingId.set(gameId);
+    this.store.tab.set('history');
+  }
+
+  async remove(): Promise<void> {
+    const ok = await this.dialog.confirm(this.i18n.t('match.deleteConfirm'), this.i18n.t('match.delete'),
+      this.i18n.t('dialog.cancel'), true);
+    if (ok) this.store.deleteMatch(this.match().id);
+  }
+}

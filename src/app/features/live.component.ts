@@ -1,0 +1,284 @@
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { CourtStore } from '../core/court.store';
+import { I18nService } from '../core/i18n/i18n.service';
+import * as E from '../core/game-engine';
+import { Game, Player, PlayerClock } from '../core/models';
+import { DialogService } from '../core/dialog.service';
+
+interface Card {
+  p: Player;
+  c: PlayerClock;
+  /** Played time minus the team average, ms. */
+  diff: number;
+  /** 0–100, relative to whoever has played most. */
+  bar: number;
+}
+
+type Selection = { side: 'court' | 'bench'; id: string } | null;
+
+const EVEN_MS = 30_000;
+
+@Component({
+  selector: 'app-live',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  template: `
+    @let g = game();
+    <section class="scoreboard" [class.due]="store.subDue()">
+      <div class="score-top">
+        <span class="period">{{ i18n.t('live.periodOf', { n: g.period + 1, total: g.settings.periods }) }}</span>
+        @if (g.opponent) {
+          <span class="muted">{{ i18n.t('live.vs', { opponent: g.opponent }) }}</span>
+        }
+      </div>
+      <div class="clock" [class.stopped]="g.status !== 'running'" aria-live="off">{{ clock() }}</div>
+      <div class="status-line">{{ statusText() }}</div>
+      <button class="primary big block clock-btn" type="button" [class.pause]="g.status === 'running'" (click)="store.toggleClock()">
+        {{ clockButtonText() }}
+      </button>
+      <div class="score-actions">
+        @if (lastSub(); as u) {
+          <button class="ghost small" type="button" (click)="store.undoLastSub()">
+            {{ i18n.t('live.undo', { out: label(u.outId), in: label(u.inId) }) }}
+          </button>
+        }
+        <span class="grow"></span>
+        @if (g.status === 'ready') {
+          <button class="ghost small" type="button" (click)="discard()">{{ i18n.t('live.discard') }}</button>
+        } @else {
+          <button class="ghost small" type="button" (click)="end()">{{ i18n.t('live.endGame') }}</button>
+        }
+      </div>
+    </section>
+
+    @if (showSuggestions()) {
+      <section class="suggest" [class.due]="store.subDue()" role="status">
+        <div class="section-head">
+          <h2>{{ store.subDue() ? i18n.t('live.subDue') : i18n.t('live.suggested') }}</h2>
+          <span class="muted small-text">{{ i18n.t('live.subSince', { time: sinceLastSub() }) }}</span>
+        </div>
+        <ul>
+          @for (s of suggestions(); track s.outId) {
+            <li>
+              <span class="swap-out">{{ label(s.outId) }}</span>
+              <span class="arrow" aria-hidden="true">⇄</span>
+              <span class="swap-in">{{ label(s.inId) }}</span>
+              <button class="primary small" type="button" (click)="store.substitute(s.outId, s.inId)">{{ i18n.t('live.apply') }}</button>
+            </li>
+          }
+        </ul>
+        @if (suggestions().length > 1) {
+          <button class="primary block" type="button" (click)="store.applySuggestions()">{{ i18n.t('live.applyAll') }}</button>
+        }
+      </section>
+    }
+
+    <section class="panel tight">
+      <div class="section-head">
+        <h2>{{ i18n.t('live.court') }} <span class="muted">{{ i18n.t('live.courtCount', { count: g.onCourt.length, max: g.settings.onCourt }) }}</span></h2>
+        @if (g.status === 'ready') {
+          <button class="ghost small" type="button" (click)="store.suggestStarters()">{{ i18n.t('live.suggestStarters') }}</button>
+        }
+      </div>
+      <p class="hint" [class.active]="!!selection()">{{ hint() }}
+        @if (selection()) {
+          <button class="link" type="button" (click)="selection.set(null)">{{ i18n.t('live.cancelSelect') }}</button>
+        }
+      </p>
+      <div class="cards">
+        @for (k of court(); track k.p.id) {
+          <div class="pcard-wrap">
+            <button class="pcard court" type="button" [class.selected]="isSelected('court', k.p.id)" (click)="tapCourt(k.p.id)"
+              [attr.aria-pressed]="isSelected('court', k.p.id)">
+              <span class="pc-head"><span class="jersey">{{ k.p.number || '–' }}</span><span class="name">{{ k.p.name }}</span></span>
+              <span class="mins">{{ fmt(k.c.playedMs) }}</span>
+              <span class="bar"><i [style.width.%]="k.bar"></i></span>
+              <span class="pc-meta">
+                @if (g.status !== 'ready') {
+                  <span>{{ i18n.t('live.onFor', { time: fmt(k.c.stintMs) }) }}</span>
+                }
+                <span class="diff" [class.over]="k.diff > evenMs" [class.under]="k.diff < -evenMs">{{ diffText(k.diff) }}</span>
+              </span>
+            </button>
+            @if (g.status === 'ready') {
+              <button class="corner-btn" type="button" (click)="store.sendOut(k.p.id)" [attr.aria-label]="i18n.t('live.takeOut', { name: k.p.name })">×</button>
+            }
+          </div>
+        }
+      </div>
+    </section>
+
+    <section class="panel tight">
+      <div class="section-head"><h2>{{ i18n.t('live.bench') }}</h2></div>
+      <div class="cards">
+        @for (k of benchCards(); track k.p.id) {
+          <div class="pcard-wrap">
+            <button class="pcard bench" type="button" [class.selected]="isSelected('bench', k.p.id)" (click)="tapBench(k.p.id)"
+              [attr.aria-pressed]="isSelected('bench', k.p.id)">
+              <span class="pc-head"><span class="jersey">{{ k.p.number || '–' }}</span><span class="name">{{ k.p.name }}</span></span>
+              <span class="mins">{{ fmt(k.c.playedMs) }}</span>
+              <span class="bar"><i [style.width.%]="k.bar"></i></span>
+              <span class="pc-meta">
+                @if (g.status !== 'ready') {
+                  <span [class.long-wait]="k.c.stintMs >= longWaitMs()">{{ i18n.t('live.waiting', { time: fmt(k.c.stintMs) }) }}</span>
+                }
+                <span class="diff" [class.over]="k.diff > evenMs" [class.under]="k.diff < -evenMs">{{ diffText(k.diff) }}</span>
+              </span>
+            </button>
+            <button class="corner-btn" type="button" (click)="store.markUnavailable(k.p.id)" [attr.aria-label]="i18n.t('live.markOut', { name: k.p.name })">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8" /><path d="m6.5 6.5 11 11" /></svg>
+            </button>
+          </div>
+        }
+      </div>
+
+      @if (outPlayers().length) {
+        <h3 class="sub-head">{{ i18n.t('live.out') }}</h3>
+        <div class="chips">
+          @for (p of outPlayers(); track p.id) {
+            <button class="chip" type="button" (click)="store.markAvailable(p.id)" [attr.aria-label]="i18n.t('live.markIn', { name: p.name })">
+              {{ p.number ? '#' + p.number + ' ' : '' }}{{ p.name }} <span aria-hidden="true">↺</span>
+            </button>
+          }
+        </div>
+      }
+
+      <details class="late">
+        <summary>{{ i18n.t('live.addLate') }}</summary>
+        @if (lateCandidates().length) {
+          <div class="chips">
+            @for (p of lateCandidates(); track p.id) {
+              <button class="chip" type="button" (click)="store.addLatePlayer(p.id)">+ {{ p.number ? '#' + p.number + ' ' : '' }}{{ p.name }}</button>
+            }
+          </div>
+        } @else {
+          <p class="muted small-text">{{ i18n.t('live.addLateNone') }}</p>
+        }
+      </details>
+    </section>
+  `,
+})
+export class LiveComponent {
+  readonly store = inject(CourtStore);
+  readonly i18n = inject(I18nService);
+
+  readonly selection = signal<Selection>(null);
+  private readonly dialog = inject(DialogService);
+  readonly evenMs = EVEN_MS;
+  readonly fmt = E.formatClock;
+
+  readonly game = computed(() => this.store.game() as Game);
+  readonly longWaitMs = computed(() => Math.max(1, this.game().settings.subEveryMinutes) * E.MINUTE);
+
+  private readonly byId = computed(() => new Map(this.game().players.map(p => [p.id, p])));
+
+  private readonly cardsFor = (ids: string[]): Card[] => {
+    const g = this.game();
+    const avg = E.averagePlayedMs(g);
+    const max = Math.max(1, ...g.available.map(id => g.clocks[id]?.playedMs ?? 0));
+    return ids.flatMap(id => {
+      const p = this.byId().get(id);
+      const c = g.clocks[id];
+      return p && c ? [{ p, c, diff: c.playedMs - avg, bar: (c.playedMs / max) * 100 }] : [];
+    });
+  };
+
+  readonly court = computed(() => this.cardsFor(this.game().onCourt));
+  /** Bench ordered by who needs minutes most. */
+  readonly benchCards = computed(() =>
+    this.cardsFor(E.bench(this.game())).sort((a, b) => a.c.playedMs - b.c.playedMs || b.c.stintMs - a.c.stintMs));
+  readonly outPlayers = computed(() => E.unavailable(this.game()).flatMap(id => this.byId().get(id) ?? []));
+  readonly lateCandidates = computed(() => {
+    const inGame = new Set(this.game().players.map(p => p.id));
+    return this.store.roster().filter(p => !inGame.has(p.id));
+  });
+
+  readonly suggestions = computed(() => E.suggestSubs(this.game()));
+  readonly showSuggestions = computed(() => {
+    const s = this.game().status;
+    return this.suggestions().length > 0 && (this.store.subDue() || s === 'paused' || s === 'break');
+  });
+  readonly sinceLastSub = computed(() => E.formatClock(E.totalElapsedMs(this.game()) - this.game().lastSubAtMs));
+  readonly lastSub = computed(() => this.game().subs.at(-1) ?? null);
+
+  readonly clock = computed(() => E.formatClock(Math.ceil(E.periodRemainingMs(this.game()) / 1000) * 1000));
+
+  readonly statusText = computed(() => {
+    const g = this.game();
+    switch (g.status) {
+      case 'ready': return this.i18n.t('live.status.ready');
+      case 'running': return this.i18n.t('live.status.running');
+      case 'paused': return this.i18n.t('live.status.paused');
+      default: return this.i18n.t('live.status.break', { n: g.period + 1 });
+    }
+  });
+
+  readonly clockButtonText = computed(() => {
+    const g = this.game();
+    switch (g.status) {
+      case 'ready': return this.i18n.t('live.tipOff');
+      case 'running': return this.i18n.t('live.pause');
+      case 'paused': return this.i18n.t('live.resume');
+      default: return this.i18n.t('live.nextPeriod', { n: g.period + 2 });
+    }
+  });
+
+  readonly hint = computed(() => {
+    const sel = this.selection();
+    if (sel) {
+      const name = this.byId().get(sel.id)?.name ?? '';
+      return this.i18n.t(sel.side === 'court' ? 'live.selected' : 'live.selectedBench', { name });
+    }
+    return this.i18n.t(this.game().status === 'ready' ? 'live.readyHint' : 'live.tapHint');
+  });
+
+  label(id: string): string {
+    const p = this.byId().get(id);
+    if (!p) return '?';
+    return p.number ? `#${p.number} ${p.name}` : p.name;
+  }
+
+  diffText(ms: number): string {
+    if (Math.abs(ms) <= EVEN_MS) return this.i18n.t('live.even');
+    const sign = ms > 0 ? '+' : '−';
+    return this.i18n.t('live.vsAvg', { diff: sign + E.formatClock(Math.abs(ms)) });
+  }
+
+  isSelected(side: 'court' | 'bench', id: string): boolean {
+    const s = this.selection();
+    return !!s && s.side === side && s.id === id;
+  }
+
+  tapCourt(id: string): void {
+    const sel = this.selection();
+    if (sel?.side === 'bench') {
+      this.store.substitute(id, sel.id);
+      this.selection.set(null);
+    } else {
+      this.selection.set(this.isSelected('court', id) ? null : { side: 'court', id });
+    }
+  }
+
+  tapBench(id: string): void {
+    const sel = this.selection();
+    const g = this.game();
+    if (sel?.side === 'court') {
+      this.store.substitute(sel.id, id);
+      this.selection.set(null);
+    } else if (g.onCourt.length < g.settings.onCourt) {
+      this.store.sendIn(id);
+      this.selection.set(null);
+    } else {
+      this.selection.set(this.isSelected('bench', id) ? null : { side: 'bench', id });
+    }
+  }
+
+  async end(): Promise<void> {
+    const ok = await this.dialog.confirm(this.i18n.t('live.endConfirm'), this.i18n.t('live.endGame'), this.i18n.t('dialog.cancel'));
+    if (ok) this.store.endGame();
+  }
+
+  async discard(): Promise<void> {
+    const ok = await this.dialog.confirm(this.i18n.t('live.discardConfirm'), this.i18n.t('live.discard'), this.i18n.t('dialog.cancel'), true);
+    if (ok) this.store.discardGame();
+  }
+}

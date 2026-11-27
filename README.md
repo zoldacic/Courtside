@@ -1,0 +1,67 @@
+# Skellefteå KFUM Basket — team app
+
+A phone-first, offline web app (installable PWA) for Skellefteå KFUM Basket, in the club's blue and
+white. The coach keeps the team's players, plans each match (date, time, location, home/away, which
+players are called up, kiosk and score-table volunteers for home games, cars and seats for away
+games) and, on game day, tracks fair playing time. Swedish by default, English available.
+(The folder is still called `courtside`, the app's working name.)
+
+**Live app:** https://zoldacic.github.io/courtside/ — every push to `main` is tested, built and
+published by `.github/workflows/pages.yml`. On Android: open it in Chrome → *Add to Home screen*.
+
+## Features
+- **Spelare (Players)** — everyone in the team, added once (number + name).
+- **Matcher (Matches)** — upcoming and played matches. Each card shows date/time, home/away, location,
+  number of players and anything still missing (no players, no location, kiosk or score table not
+  staffed, no cars / seats missing).
+- **Match page** — opponent, date, time, location, home/away; pick the players for the match from the
+  team. *Home*: two lists of people with optional task — **Kiosk & fika** and **Sekretariat** (score
+  sheet, game clock, shot clock). *Away*: **Skjuts** — each driver and how many players their car
+  takes, compared with the number of picked players (green when everyone has a seat, red with how
+  many seats are missing).
+- **Game day** — from the match page: uncheck no-shows, set periods × minutes, players on court and
+  the sub reminder, then start playing-time tracking. Afterwards the match links to its summary.
+- **Fair starting lineup** — suggested from the season: fewest starts first, then fewest average minutes.
+- **Live game** — big period clock with one Start/Pause button that stops every player clock at once.
+  Court and bench cards show minutes played, the current stint / wait, and ± versus the team average.
+  Tap a court player then a bench player (or the reverse) to swap. Undo the last sub.
+- **Sub reminder** — every N minutes of game time: vibration + a "Time to sub!" panel with suggested
+  swaps (most-played off, least-played on) and "Swap all". Suggestions also show during pauses and
+  period breaks.
+- **Injured / left / late** — mark a bench player as not playing (they stop accruing bench time and
+  aren't suggested), bring them back, or add a late arrival.
+- **Safe to close** — state is saved on every change and the clock catches up from wall-clock time,
+  so a reload, a phone call or the app being killed doesn't lose minutes.
+- **Summary** — minutes per player, who started, share text for parents (Android share sheet or clipboard).
+- **Season** — games, average and total minutes, starts per player. JSON backup export/import.
+- Screen kept awake during a game (Wake Lock API where supported), light/dark theme.
+
+All data stays on the device (localStorage). No account, no server.
+
+## Commands (run from this folder)
+```bash
+npm install          # .npmrc sets legacy-peer-deps (npm's peer resolver chokes on this tree otherwise)
+npx ng serve         # http://localhost:4200, also reachable on your LAN at http://<PC-IP>:4200
+npx ng test          # Vitest via the Angular builder (don't call vitest directly)
+npx ng build         # production build + service worker -> dist/courtside/browser
+node scripts/make-icons.cjs   # regenerate PNG icons from public/favicon.svg (uses Playwright)
+```
+
+The Pages workflow builds with `--base-href /<repo-name>/` — the service worker's file list uses the
+base href, so a build for another host or path needs its own `--base-href`. Over plain-http LAN the app works in the
+browser but can't be installed or run offline — that needs HTTPS.
+
+## Code map
+- `src/app/core/game-engine.ts` — all clock/substitution/fairness logic as pure functions taking `now`;
+  fully covered by `game-engine.spec.ts`.
+- `src/app/core/court.store.ts` — signal store: persistence, 250 ms tick, vibration, wake lock, archive.
+- `src/app/core/i18n/` — `en.ts` / `sv.ts` (a missing SV key is a type error).
+- `src/app/core/match-util.ts` — seat check, upcoming/past split, "still missing" checks (`match-util.spec.ts`).
+- `src/app/features/` — `team`, `match-list`, `match-detail`, `helper-list`, `live`, `summary`, `history`.
+- `src/app/core/dialog.service.ts` — in-app confirm/alert (native dialogs are suppressed in some hosts).
+
+## Ideas for next versions
+- Pre-planned rotation chart for the whole game (printable), re-planned after injuries.
+- Minimum-minutes rule per league (e.g. every player ≥ 1 full period), with warnings.
+- Optional per-player stats (points, fouls) and foul-trouble hints.
+- Multiple teams; sync between two phones (assistant coach) via a small backend.

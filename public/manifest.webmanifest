@@ -1,0 +1,32 @@
+{
+  "name": "Skellefteå KFUM Basket",
+  "short_name": "KFUM Basket",
+  "description": "Matcher, spelare, funktionärer, skjuts och speltid för Skellefteå KFUM Basket.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#0a4fa3",
+  "theme_color": "#0a4fa3",
+  "icons": [
+    {
+      "src": "icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icons/icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ],
+  "lang": "sv"
+}
