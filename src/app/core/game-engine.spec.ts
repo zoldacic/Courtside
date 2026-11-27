@@ -1,5 +1,5 @@
 import {
-  MINUTE, addPlayer, createPlanMidGame, sendOut, swapGamePlan, currentShift, toggleGamePlanCell, nextPlannedChange, planIsStale, plannedCourt, replanRest, averagePlayedMs, bench, createGame, finishGame, formatClock, isSubDue,
+  MINUTE, addPlayer, createPlanMidGame, lockAndReplan, sendOut, swapGamePlan, currentShift, toggleGamePlanCell, nextPlannedChange, planIsStale, plannedCourt, replanRest, averagePlayedMs, bench, createGame, finishGame, formatClock, isSubDue,
   markAvailable, markUnavailable, pauseClock, periodRemainingMs, seasonStats, sendIn, startClock,
   substitute, suggestStarters, suggestSubs, tick, totalElapsedMs, undoLastSub,
 } from './game-engine';
@@ -341,6 +341,25 @@ describe('swapping in a running plan', () => {
   it('before tip-off, swapping in the first shift changes the lineup on court', () => {
     const g = swapGamePlan(make(), 0, 'a', 'g');
     expect(g.onCourt).toEqual(['b', 'c', 'd', 'e', 'g']);
+  });
+});
+
+describe('lock and re-plan during a game', () => {
+  const plan = { shiftMs: 5 * MINUTE, shiftsPerPeriod: 2, subsPerShift: 2, shifts: [['a', 'b', 'c', 'd', 'e'], ['a', 'b', 'f', 'g', 'e'], ['c', 'd', 'f', 'g', 'e'], ['a', 'b', 'c', 'd', 'f']] };
+  const make = () => createGame({ id: 'g', now: 0, settings: { periods: 2, periodMinutes: 10, onCourt: 5, subEveryMinutes: 4 }, players, starters: [], plan });
+
+  it('keeps shifts up to the locked one and re-plans the rest', () => {
+    let g = tick(startClock(make(), 0), 2 * MINUTE);
+    g = lockAndReplan(g, 1);
+    expect(g.plan!.shifts[1]).toEqual(plan.shifts[1]);
+    expect(g.plan!.shifts.slice(2).every(s => s.length === 5)).toBe(true);
+    expect(lockAndReplan(tick(g, 6 * MINUTE), 0)).toEqual(tick(g, 6 * MINUTE)); // shift 0 is over
+  });
+
+  it('before tip-off, locking the first shift keeps the lineup and plans the rest', () => {
+    const g = lockAndReplan(make(), 0);
+    expect(g.plan!.shifts[0]).toEqual(plan.shifts[0]);
+    expect(g.onCourt).toEqual(plan.shifts[0]);
   });
 });
 

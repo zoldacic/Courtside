@@ -21,7 +21,10 @@ published by `.github/workflows/pages.yml`. On Android: open it in Chrome → *A
   many seats are missing). Coaches going to the match are picked too; anyone getting there on their own can be marked "Åker själv" and needs no seat; a player-coach counts once.
 - **Rotation plan (Bytesschema)** — on the match page's game day: a grid of players × shifts
   (1–4 shifts per period, and "Byten per pass": how many players change at each change, default 2 in / 2 out;
-  the generator looks ahead so minutes stay even, and warns when the settings make that impossible) generated with even minutes (players who started/played least this season
+  the generator looks ahead so minutes stay even, and warns when the settings make that impossible).
+  The starting five is drawn at random ("Slumpa start" draws again). Work shift by shift: adjust a shift,
+  "Lås och planera resten" locks it (and all before it) and re-plans everything after it evenly,
+  counting the locked shifts; "Gör om olåsta" never touches locked shifts; "Lås upp" releases them. generated with even minutes (players who started/played least this season
   get any extra shift), editable by tapping squares, with per-player minutes and an on-court count per
   shift. During the game the plan drives the sub suggestions ("Byte enligt schemat!" at each shift
   change, with In/Out lists and a countdown to the next change), and "Planera om resten" re-plans the

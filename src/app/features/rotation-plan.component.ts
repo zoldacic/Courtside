@@ -80,7 +80,9 @@ import { DEFAULT_SUBS_PER_SHIFT, badShifts, defaultShiftsPerPeriod, planFits, pl
 
         @if (view() === 'list') {
           <app-shift-list [shifts]="m.plan.shifts" [shiftsPerPeriod]="m.plan.shiftsPerPeriod" [periodMinutes]="settings().periodMinutes"
-            [onCourt]="settings().onCourt" [players]="rows()" (toggle)="store.toggleMatchPlanCell(m.id, $event.shift, $event.id)"
+            [onCourt]="settings().onCourt" [players]="rows()" [lockedCount]="m.plan.locked ?? 0"
+            (lock)="store.lockMatchShift(m.id, $event, playerIds(), settings())" (unlock)="store.unlockMatchShift(m.id, $event)"
+            (toggle)="store.toggleMatchPlanCell(m.id, $event.shift, $event.id)"
             (swap)="store.swapMatchPlan(m.id, $event.shift, $event.outId, $event.inId)" />
         } @else {
           <div class="plan-scroll">
@@ -129,7 +131,10 @@ import { DEFAULT_SUBS_PER_SHIFT, badShifts, defaultShiftsPerPeriod, planFits, pl
 
         <p class="muted small-text">{{ i18n.t('plan.willFollow') }}</p>
         <div class="plan-actions">
-          <button class="ghost small" type="button" (click)="generate()">{{ i18n.t('plan.redo') }}</button>
+          @if (!m.plan.locked) {
+            <button class="ghost small" type="button" (click)="shuffle()">🎲 {{ i18n.t('plan.shuffle') }}</button>
+          }
+          <button class="ghost small" type="button" (click)="generate()">{{ m.plan.locked ? i18n.t('plan.redoRest') : i18n.t('plan.redo') }}</button>
           <button class="ghost small" type="button" (click)="store.clearMatchPlan(m.id)">{{ i18n.t('plan.remove') }}</button>
         </div>
       }
@@ -204,6 +209,10 @@ export class RotationPlanComponent {
     this.subs.set(n);
     saveJson('cs.subsPerShift', n);
     if (this.match().plan) this.generate();
+  }
+
+  shuffle(): void {
+    this.store.shuffleMatchStart(this.match().id, this.playerIds(), this.settings(), this.spp(), this.subs());
   }
 
   generate(): void {

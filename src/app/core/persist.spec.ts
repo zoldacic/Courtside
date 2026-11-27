@@ -80,6 +80,8 @@ describe('normalizers', () => {
     expect(normalizeMatch({ id: 'm' })!.plan).toBeUndefined();
     expect(normalizeMatch({ id: 'm', plan: { ...plan, subsPerShift: 2 } })!.plan).toEqual({ ...plan, subsPerShift: 2 });
     expect(normalizeMatch({ id: 'm', plan: { ...plan, subsPerShift: 9 } })!.plan).toEqual(plan); // nonsense → free
+    expect(normalizeMatch({ id: 'm', plan: { ...plan, locked: 1 } })!.plan).toEqual({ ...plan, locked: 1 });
+    expect(normalizeMatch({ id: 'm', plan: { ...plan, locked: 7 } })!.plan).toEqual(plan); // more than there are
     const g = normalizeGame({ id: 'g', players: [{ id: 'a', name: 'A', number: '1' }], plan: { ...plan, shiftMs: 240000 } })!;
     expect(g.plan).toEqual({ ...plan, shiftMs: 240000 });
     expect(normalizeGame({ id: 'g', plan })!.plan).toBeUndefined();

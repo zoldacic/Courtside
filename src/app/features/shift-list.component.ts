@@ -19,11 +19,15 @@ import { shortNames } from '../core/names';
     <ol class="shift-list">
       @for (i of visible(); track i) {
         @let s = shifts()[i];
-        <li class="shift" [class.pbreak]="i > fromIndex() && i % shiftsPerPeriod() === 0" [class.current]="i === currentIndex()">
+        <li class="shift" [class.pbreak]="i > fromIndex() && i % shiftsPerPeriod() === 0" [class.current]="i === currentIndex()"
+          [class.locked]="i < lockedCount()">
           <div class="shift-head">
             <strong>{{ label(i) }}</strong>
             @if (i === currentIndex()) {
               <span class="now-tag">{{ i18n.t('plan.now') }}</span>
+            }
+            @if (i < lockedCount()) {
+              <span class="lock-tag" [attr.aria-label]="i18n.t('plan.locked')">🔒 {{ i18n.t('plan.locked') }}</span>
             }
             <span class="grow"></span>
             <span class="shift-count" [class.bad]="s.length !== onCourt()">{{ s.length }}/{{ onCourt() }}</span>
@@ -59,6 +63,19 @@ import { shortNames } from '../core/names';
               </button>
             }
           </div>
+          @if (lockedCount() >= 0) {
+            <div class="shift-lock">
+              @if (i < lockedCount()) {
+                @if (canUnlock()) {
+                  <button class="link small-text" type="button" (click)="picked.set(null); unlock.emit(i)">{{ i18n.t('plan.unlock') }}</button>
+                }
+              } @else if (i < shifts().length - 1) {
+                <button class="ghost small" type="button" [disabled]="s.length !== onCourt()" (click)="picked.set(null); lock.emit(i)">
+                  🔒 {{ i18n.t('plan.lockRest') }}
+                </button>
+              }
+            </div>
+          }
         </li>
       }
     </ol>
@@ -80,6 +97,15 @@ export class ShiftListComponent {
 
   /** Add or remove one player (used to fix a shift's head-count). */
   readonly toggle = output<{ shift: number; id: string }>();
+  /**
+   * Locking: shifts before `lockedCount` are locked (marked, still editable). -1 hides the lock
+   * buttons. "Lås och planera resten" on shift i emits `lock(i)`; "Lås upp" emits `unlock(i)`.
+   */
+  readonly lockedCount = input(-1);
+  readonly canUnlock = input(true);
+  readonly lock = output<number>();
+  readonly unlock = output<number>();
+
   /** One player off, another on, in the same shift. */
   readonly swap = output<{ shift: number; outId: string; inId: string }>();
 

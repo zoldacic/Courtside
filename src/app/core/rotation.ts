@@ -11,6 +11,8 @@ export interface RotationPlan {
   shiftsPerPeriod: number;
   /** Players changed at each shift change (e.g. 2 in / 2 out). Missing/0 = free (as many as fairness wants). */
   subsPerShift?: number;
+  /** The first `locked` shifts are fixed by the coach; re-planning only changes the shifts after them. */
+  locked?: number;
   /** shifts[i] = ids on court during shift i, in game order (periods × shiftsPerPeriod entries). */
   shifts: string[][];
 }
@@ -115,6 +117,47 @@ export function plannedMinutes(plan: RotationPlan, periodMinutes: number): Map<s
   const out = new Map<string, number>();
   for (const shift of plan.shifts) for (const id of shift) out.set(id, (out.get(id) ?? 0) + per);
   return out;
+}
+
+/** A random starting lineup (Fisher–Yates shuffle). `rng` is injectable for tests. */
+export function randomStart(playerIds: string[], onCourt: number, rng: () => number = Math.random): string[] {
+  const a = [...playerIds];
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(rng() * (i + 1));
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  const pick = new Set(a.slice(0, Math.min(onCourt, a.length)));
+  // Keep roster order on court so the plan reads consistently.
+  return playerIds.filter(id => pick.has(id));
+}
+
+/**
+ * Keep the first `locked` shifts as they are and plan the rest evenly, counting the time players
+ * get in the kept shifts. With nothing locked, `start` (if given) becomes the first shift.
+ * `playerIds` is in priority order (who gets an extra shift when minutes can't be split exactly).
+ */
+export function planRest(args: {
+  plan?: RotationPlan;
+  playerIds: string[];
+  shape: PlanShape;
+  locked: number;
+  start?: string[];
+}): RotationPlan {
+  const total = shiftCount(args.shape);
+  const lockedN = Math.min(Math.max(0, Math.round(args.locked)), total);
+  let keep = (args.plan?.shifts ?? []).slice(0, lockedN).map(s => [...s]);
+  if (keep.length === 0 && args.start?.length) keep = [[...args.start]];
+  const ids = new Set(args.playerIds);
+  const played: Record<string, number> = Object.fromEntries(args.playerIds.map(id => [id, 0]));
+  for (const s of keep) for (const id of s) if (ids.has(id)) played[id]++;
+  const next = generatePlan({
+    playerIds: args.playerIds,
+    shape: args.shape,
+    fromShift: keep.length,
+    keep: { shiftsPerPeriod: args.shape.shiftsPerPeriod, shifts: keep },
+    playedShifts: played,
+  });
+  return lockedN > 0 ? { ...next, locked: lockedN } : next;
 }
 
 /** Difference in planned shifts between the player with most and least time. */

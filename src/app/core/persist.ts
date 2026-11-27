@@ -14,8 +14,8 @@ import { DEFAULT_SETTINGS } from './game-engine';
 import { Car, Game, GamePlan, GameSettings, GameStatus, Helper, Match, Player, PlayerClock, SubEvent } from './models';
 
 /** 3: members got plays/coach roles; matches got coachIds and noRideIds. 4: rotation plans on matches and games.
- *  5: plans remember how many players change per shift (subsPerShift). */
-export const SCHEMA_VERSION = 5;
+ *  5: plans remember how many players change per shift (subsPerShift). 6: plans remember locked shifts. */
+export const SCHEMA_VERSION = 6;
 
 export const KEYS = {
   roster: 'cs.roster',
@@ -81,7 +81,12 @@ function normalizeMatchPlan(v: unknown): Match['plan'] {
   if (!shifts.length || spp < 1 || spp > 8) return undefined;
   // Plans made before schema 5 have no fixed number of changes ("free").
   const subs = Math.round(num(v['subsPerShift']));
-  return subs >= 1 && subs <= 5 ? { shiftsPerPeriod: spp, subsPerShift: subs, shifts } : { shiftsPerPeriod: spp, shifts };
+  const plan: { shiftsPerPeriod: number; subsPerShift?: number; locked?: number; shifts: string[][] } = { shiftsPerPeriod: spp, shifts };
+  if (subs >= 1 && subs <= 5) plan.subsPerShift = subs;
+  // Plans before schema 6 have nothing locked.
+  const locked = Math.round(num(v['locked']));
+  if (locked >= 1 && locked <= shifts.length) plan.locked = locked;
+  return plan;
 }
 
 function normalizeGamePlan(v: unknown): GamePlan | undefined {

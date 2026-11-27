@@ -2,7 +2,7 @@ import { DestroyRef, Injectable, computed, effect, inject, signal } from '@angul
 import * as E from './game-engine';
 import { Car, Game, GameSettings, Helper, Match, MemberRole, Player } from './models';
 import { isoDate } from './match-util';
-import { RotationPlan, generatePlan, planFits, swapInShift, toggleCell } from './rotation';
+import { PlanShape, RotationPlan, planFits, planRest, randomStart, shiftCount, swapInShift, toggleCell } from './rotation';
 import { newId, saveJson } from './storage';
 import { KEYS as K, loadState, normalizeState, requestPersistentStorage } from './persist';
 
@@ -259,15 +259,54 @@ export class CourtStore {
     return E.suggestStarters(playerIds, this.history(), playerIds.length);
   }
 
+  private planShape(settings: GameSettings, shiftsPerPeriod: number, subsPerShift?: number): PlanShape {
+    return { periods: settings.periods, periodMinutes: settings.periodMinutes, onCourt: settings.onCourt, shiftsPerPeriod, subsPerShift };
+  }
+
+  /** A new plan: random starting lineup, the rest planned evenly. */
   private makePlan(playerIds: string[], settings: GameSettings, shiftsPerPeriod: number, subsPerShift?: number): RotationPlan {
-    return generatePlan({
+    return planRest({
       playerIds: this.planOrder(playerIds),
-      shape: { periods: settings.periods, periodMinutes: settings.periodMinutes, onCourt: settings.onCourt, shiftsPerPeriod, subsPerShift },
+      shape: this.planShape(settings, shiftsPerPeriod, subsPerShift),
+      locked: 0,
+      start: randomStart(playerIds, settings.onCourt),
     });
   }
 
+  /**
+   * Make or redo the plan. Locked shifts are kept when they still fit the game shape;
+   * with nothing locked the starting lineup is drawn at random again.
+   */
   generateMatchPlan(matchId: string, playerIds: string[], settings: GameSettings, shiftsPerPeriod: number, subsPerShift: number): void {
+    const m = this.matches().find(x => x.id === matchId);
+    const shape = this.planShape(settings, shiftsPerPeriod, subsPerShift);
+    const old = m?.plan;
+    const locked = old?.locked && old.shiftsPerPeriod === shiftsPerPeriod && old.shifts.length === shiftCount(shape) ? old.locked : 0;
+    const plan = locked
+      ? planRest({ plan: old, playerIds: this.planOrder(playerIds), shape, locked })
+      : this.makePlan(playerIds, settings, shiftsPerPeriod, subsPerShift);
+    this.updateMatch(matchId, { plan });
+  }
+
+  /** Draw a new random starting lineup and plan the rest (clears any locks). */
+  shuffleMatchStart(matchId: string, playerIds: string[], settings: GameSettings, shiftsPerPeriod: number, subsPerShift: number): void {
     this.updateMatch(matchId, { plan: this.makePlan(playerIds, settings, shiftsPerPeriod, subsPerShift) });
+  }
+
+  /** Lock shifts 0…index as they are and plan every shift after them. */
+  lockMatchShift(matchId: string, index: number, playerIds: string[], settings: GameSettings): void {
+    const m = this.matches().find(x => x.id === matchId);
+    if (!m?.plan) return;
+    const shape = this.planShape(settings, m.plan.shiftsPerPeriod, m.plan.subsPerShift);
+    this.updateMatch(matchId, { plan: planRest({ plan: m.plan, playerIds: this.planOrder(playerIds), shape, locked: index + 1 }) });
+  }
+
+  /** Unlock shift `index` and everything after it (nothing is re-planned). */
+  unlockMatchShift(matchId: string, index: number): void {
+    const m = this.matches().find(x => x.id === matchId);
+    if (!m?.plan) return;
+    const { locked: _old, ...rest } = m.plan;
+    this.updateMatch(matchId, { plan: index > 0 ? { ...rest, locked: index } : rest });
   }
 
   toggleMatchPlanCell(matchId: string, shift: number, playerId: string): void {
@@ -284,6 +323,11 @@ export class CourtStore {
 
   clearMatchPlan(matchId: string): void {
     this.updateMatch(matchId, { plan: undefined });
+  }
+
+  /** During a game: keep the plan through shift `index`, re-plan the shifts after it. */
+  lockGameShift(index: number): void {
+    this.mutate(g => E.lockAndReplan(g, index));
   }
 
   /** During a game: re-plan the rest from the minutes actually played. */

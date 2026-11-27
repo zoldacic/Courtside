@@ -370,15 +370,28 @@ export function planIsStale(game: Game): boolean {
  * Re-plan the rest of the game from the minutes actually played, for the players available now.
  * Keeps the current shift as it is mid-shift; at a boundary or break the new shift is re-planned too.
  */
-export function replanRest(game: Game): Game {
+export function replanRest(game: Game, lockThrough = -1): Game {
   const plan = game.plan;
   const shift = currentShift(game);
   if (!plan || !shift) return game;
-  const from = totalElapsedMs(game) > shift.startMs ? shift.index + 1 : shift.index;
+  const midShift = totalElapsedMs(game) > shift.startMs;
+  const from = Math.min(plan.shifts.length, Math.max(midShift ? shift.index + 1 : shift.index, lockThrough + 1));
   const playedShifts: Record<string, number> = {};
   for (const id of game.available) playedShifts[id] = (game.clocks[id]?.playedMs ?? 0) / plan.shiftMs;
-  // Keep the current lineup for the shift in progress so the re-plan starts from reality.
-  const keep = { shiftsPerPeriod: plan.shiftsPerPeriod, shifts: plan.shifts.map((s, i) => (i === shift.index ? [...game.onCourt] : s)) };
+  if (from > shift.index) {
+    // Time still to come in the kept shifts counts too: the rest of the current shift for those on
+    // court (or planned, before tip-off), and every locked shift after it.
+    const left = (shift.nextMs - totalElapsedMs(game)) / plan.shiftMs;
+    const nowOn = game.status === 'ready' ? plan.shifts[shift.index] ?? [] : game.onCourt;
+    for (const id of nowOn) if (id in playedShifts) playedShifts[id] += left;
+    for (let i = shift.index + 1; i < from; i++) for (const id of plan.shifts[i] ?? []) if (id in playedShifts) playedShifts[id] += 1;
+  }
+  // Keep the current lineup for the shift in progress so the re-plan starts from reality
+  // (before tip-off the plan's first shift *is* the lineup).
+  const keep = {
+    shiftsPerPeriod: plan.shiftsPerPeriod,
+    shifts: plan.shifts.map((s, i) => (i === shift.index && game.status !== 'ready' ? [...game.onCourt] : s)),
+  };
   const order = [...game.available].sort((a, b) => (playedShifts[a] ?? 0) - (playedShifts[b] ?? 0));
   const next = generatePlan({
     playerIds: order,
@@ -443,4 +456,11 @@ export function swapGamePlan(game: Game, shift: number, outId: string, inId: str
   const next = swapInShift({ shiftsPerPeriod: game.plan.shiftsPerPeriod, shifts: game.plan.shifts }, shift, outId, inId, order);
   if (next.shifts === game.plan.shifts) return game;
   return planToCourt({ ...game, plan: { ...game.plan, shifts: next.shifts } });
+}
+
+/** During a game: keep the plan up to and including shift `index`, re-plan every shift after it. */
+export function lockAndReplan(game: Game, index: number): Game {
+  const now = currentShift(game);
+  if (!game.plan || !now || index < now.index) return game;
+  return replanRest(game, index);
 }

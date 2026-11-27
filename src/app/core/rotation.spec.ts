@@ -1,4 +1,4 @@
-import { badShifts, defaultShiftsPerPeriod, generatePlan, planFits, planSpread, plannedMinutes, shiftCount, swapInShift, toggleCell } from './rotation';
+import { badShifts, defaultShiftsPerPeriod, generatePlan, planFits, planRest, planSpread, plannedMinutes, randomStart, shiftCount, swapInShift, toggleCell } from './rotation';
 
 const ids = (n: number) => Array.from({ length: n }, (_, i) => `p${i + 1}`);
 const shape = (o: Partial<{ periods: number; periodMinutes: number; onCourt: number; shiftsPerPeriod: number }> = {}) =>
@@ -151,5 +151,45 @@ describe('fixed number of changes per shift', () => {
     const plan = generatePlan({ playerIds: ids(8), shape: shapeK(2) });
     expect(planFits(plan, ids(8), shapeK(2))).toBe(true);
     expect(planFits(plan, ids(8), shapeK(3))).toBe(false);
+  });
+});
+
+describe('random start and locking', () => {
+  const shape2 = { periods: 4, periodMinutes: 8, onCourt: 5, shiftsPerPeriod: 2, subsPerShift: 2 };
+  const seq = (vals: number[]) => { let i = 0; return () => vals[i++ % vals.length]; };
+
+  it('draws a random starting five, kept in roster order', () => {
+    const a = randomStart(ids(8), 5, seq([0.9, 0.1, 0.5, 0.3, 0.7, 0.2, 0.6]));
+    const b = randomStart(ids(8), 5, seq([0.1, 0.9, 0.2, 0.8, 0.3, 0.7, 0.4]));
+    expect(a.length).toBe(5);
+    expect(a).toEqual(ids(8).filter(id => a.includes(id)));
+    expect(a).not.toEqual(b);
+  });
+
+  it('plans the rest from a given start, with even minutes', () => {
+    const start = ['p4', 'p5', 'p6', 'p7', 'p8'];
+    const plan = planRest({ playerIds: ids(8), shape: shape2, locked: 0, start });
+    expect(plan.shifts[0]).toEqual(start);
+    expect(plan.locked).toBeUndefined();
+    expect(planSpread(plan, ids(8))).toBe(0);
+  });
+
+  it('keeps locked shifts exactly and re-plans only after them, still even', () => {
+    let plan = planRest({ playerIds: ids(8), shape: shape2, locked: 0, start: ids(5) });
+    // Coach edits shift 2 (index 1), locks shifts 1–2, plans the rest.
+    plan = swapInShift(plan, 1, plan.shifts[1][0], plan.shifts[0].find(id => !plan.shifts[1].includes(id)) ?? 'p1', ids(8));
+    const locked = plan.shifts.slice(0, 2);
+    const next = planRest({ plan, playerIds: ids(8), shape: shape2, locked: 2 });
+    expect(next.locked).toBe(2);
+    expect(next.shifts.slice(0, 2)).toEqual(locked);
+    expect(next.shifts.length).toBe(8);
+    expect(badShifts(next, 5)).toEqual([]);
+    expect(planSpread(next, ids(8))).toBeLessThanOrEqual(1);
+  });
+
+  it('locking every shift leaves the plan as it is', () => {
+    const plan = planRest({ playerIds: ids(8), shape: shape2, locked: 0, start: ids(5) });
+    const all = planRest({ plan, playerIds: ids(8), shape: shape2, locked: 8 });
+    expect(all.shifts).toEqual(plan.shifts);
   });
 });

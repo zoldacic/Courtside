@@ -196,7 +196,7 @@ export const sv: Record<TranslationKey, string> = {
   'match.removeOwnWay': '{name} behöver skjuts',
   'match.markOwnWay': '{name} tar sig dit själv',
   'plan.title': 'Bytesschema',
-  'plan.hint': 'Planera vem som spelar när. Lika speltid räknas fram åt dig. Byt genom att trycka på den som ska ut och sedan den som ska in.',
+  'plan.hint': 'Startfemman slumpas. Byt genom att trycka på den som ska ut och sedan den som ska in. Nöjd med ett pass? Lås det och planera resten — och fortsätt med nästa.',
   'plan.shiftsPerPeriod': 'Pass per period',
   'plan.shiftLen': '{len} per pass',
   'plan.create': 'Skapa bytesschema',
@@ -237,4 +237,9 @@ export const sv: Record<TranslationKey, string> = {
   'plan.subsPerShift': 'Byten per pass',
   'plan.subsLine': '{n} in / {n} ut vid varje byte',
   'plan.uneven': 'Speltiden kan inte bli jämn med så få byten — öka byten per pass eller antalet pass.',
+  'plan.lockRest': 'Lås och planera resten',
+  'plan.locked': 'Låst',
+  'plan.unlock': 'Lås upp',
+  'plan.shuffle': 'Slumpa start',
+  'plan.redoRest': 'Gör om olåsta',
 };

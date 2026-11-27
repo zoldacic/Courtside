@@ -194,7 +194,7 @@ export const en = {
   'match.removeOwnWay': '{name} needs a ride',
   'match.markOwnWay': '{name} is getting there on their own',
   'plan.title': 'Rotation plan',
-  'plan.hint': 'Plan who plays when. Equal minutes are worked out for you. To change, tap the player going out, then the one coming in.',
+  'plan.hint': 'The starting five is drawn at random. Swap by tapping who goes out, then who comes in. Happy with a shift? Lock it and plan the rest — then carry on with the next.',
   'plan.shiftsPerPeriod': 'Shifts per period',
   'plan.shiftLen': '{len} per shift',
   'plan.create': 'Make rotation plan',
@@ -235,6 +235,11 @@ export const en = {
   'plan.subsPerShift': 'Changes per shift',
   'plan.subsLine': '{n} in / {n} out at each change',
   'plan.uneven': 'Minutes can’t be shared evenly with so few changes — raise changes per shift or shifts per period.',
+  'plan.lockRest': 'Lock & plan the rest',
+  'plan.locked': 'Locked',
+  'plan.unlock': 'Unlock',
+  'plan.shuffle': 'Shuffle start',
+  'plan.redoRest': 'Redo unlocked',
 } as const;
 
 export type TranslationKey = keyof typeof en;
