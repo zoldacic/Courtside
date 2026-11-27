@@ -348,6 +348,8 @@ export class CourtStore {
     const g = this.game();
     if (g?.matchId) this.updateMatch(g.matchId, { gameId: undefined });
     this.game.set(null);
+    // Back to the match the tracking was for, ready to start again.
+    if (g?.matchId) this.openMatchId.set(g.matchId);
   }
 
   /** Leave the summary of a just-finished game and go back to setup. */
