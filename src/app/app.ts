@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, effect, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, afterNextRender, computed, effect, inject } from '@angular/core';
 import { CourtStore, Tab } from './core/court.store';
 import { I18nService } from './core/i18n/i18n.service';
 import { TranslationKey } from './core/i18n/en';
@@ -110,6 +110,19 @@ export class App {
     effect(() => {
       this.screen();
       window.scrollTo({ top: 0 });
+    });
+
+    // Sticky bars sit right under the header, whose height follows the phone's text size and zoom.
+    const host = inject(ElementRef<HTMLElement>);
+    const destroyRef = inject(DestroyRef);
+    afterNextRender(() => {
+      const header = host.nativeElement.querySelector('.topbar');
+      if (!header || typeof ResizeObserver === 'undefined') return;
+      const sync = () => document.documentElement.style.setProperty('--topbar-full', `${header.getBoundingClientRect().height}px`);
+      const headerObserver = new ResizeObserver(sync);
+      headerObserver.observe(header);
+      sync();
+      destroyRef.onDestroy(() => headerObserver.disconnect());
     });
   }
 
