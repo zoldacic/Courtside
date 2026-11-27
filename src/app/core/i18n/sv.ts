@@ -224,4 +224,10 @@ export const sv: Record<TranslationKey, string> = {
   'plan.viewList': 'Pass för pass',
   'plan.viewTable': 'Tabell',
   'plan.shiftLabel': '{period} · {from}–{to}',
+  'plan.now': 'Nu',
+  'live.showPlan': 'Visa & ändra schema',
+  'live.hidePlan': 'Dölj schema',
+  'live.noPlan': 'Inget bytesschema för den här matchen.',
+  'live.createPlan': 'Skapa schema för resten',
+  'live.planEditHint': 'Ändringar gäller från nu. Tryck på ett namn för att flytta in eller ut.',
 };

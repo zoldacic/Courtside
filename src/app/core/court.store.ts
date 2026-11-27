@@ -285,6 +285,16 @@ export class CourtStore {
     this.mutate(g => E.replanRest(g));
   }
 
+  /** During a game: move a player on/off court in the current or a later shift of the plan. */
+  toggleGamePlanCell(shift: number, playerId: string): void {
+    this.mutate(g => E.toggleGamePlanCell(g, shift, playerId));
+  }
+
+  /** During a game without a plan: make one for the rest of the game. */
+  createGamePlan(): void {
+    this.mutate(g => E.createPlanMidGame(g));
+  }
+
   /** Start playing-time tracking for a match with the players who actually showed up. */
   startMatchGame(matchId: string, presentIds: string[], settings: GameSettings): void {
     const m = this.matches().find(x => x.id === matchId);

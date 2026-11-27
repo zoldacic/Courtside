@@ -4,6 +4,8 @@ import { I18nService } from '../core/i18n/i18n.service';
 import { formatClock, MINUTE } from '../core/game-engine';
 import { GameSettings, Match } from '../core/models';
 import { loadJson, saveJson } from '../core/storage';
+import { shortNames } from '../core/names';
+import { ShiftListComponent } from './shift-list.component';
 import { badShifts, defaultShiftsPerPeriod, planFits, plannedMinutes, shiftMinutes } from '../core/rotation';
 
 /**
@@ -13,6 +15,7 @@ import { badShifts, defaultShiftsPerPeriod, planFits, plannedMinutes, shiftMinut
 @Component({
   selector: 'app-rotation-plan',
   changeDetection: ChangeDetectionStrategy.OnPush,
+  imports: [ShiftListComponent],
   template: `
     @let m = match();
     <section class="plan">
@@ -59,38 +62,8 @@ import { badShifts, defaultShiftsPerPeriod, planFits, plannedMinutes, shiftMinut
         </div>
 
         @if (view() === 'list') {
-          <ol class="shift-list">
-            @for (s of m.plan.shifts; track $index; let i = $index) {
-              <li class="shift" [class.pbreak]="i > 0 && i % m.plan.shiftsPerPeriod === 0">
-                <div class="shift-head">
-                  <strong>{{ shiftLabel(i) }}</strong>
-                  <span class="shift-count" [class.bad]="s.length !== settings().onCourt">{{ s.length }}/{{ settings().onCourt }}</span>
-                </div>
-                @if (changes()[i]; as c) {
-                  @if (c.inIds.length || c.outIds.length) {
-                    <div class="shift-change">
-                      <span class="io-label in">{{ i18n.t('live.planIn') }}</span><span class="io-names">{{ shortList(c.inIds) }}</span>
-                      <span class="io-label out">{{ i18n.t('live.planOut') }}</span><span class="io-names">{{ shortList(c.outIds) }}</span>
-                    </div>
-                  } @else {
-                    <div class="shift-change muted small-text">{{ i18n.t('live.noChange') }}</div>
-                  }
-                }
-                <div class="shift-chips">
-                  @for (p of rows(); track p.id) {
-                    <button type="button" class="pchip" [class.on]="s.includes(p.id)" [attr.aria-pressed]="s.includes(p.id)"
-                      [attr.aria-label]="i18n.t('plan.cell', { name: p.name, n: i + 1 })"
-                      (click)="store.toggleMatchPlanCell(m.id, i, p.id)">
-                      @if (p.number) {
-                        <span class="pchip-no">{{ p.number }}</span>
-                      }
-                      {{ short(p.id) }}
-                    </button>
-                  }
-                </div>
-              </li>
-            }
-          </ol>
+          <app-shift-list [shifts]="m.plan.shifts" [shiftsPerPeriod]="m.plan.shiftsPerPeriod" [periodMinutes]="settings().periodMinutes"
+            [onCourt]="settings().onCourt" [players]="rows()" (toggle)="store.toggleMatchPlanCell(m.id, $event.shift, $event.id)" />
         } @else {
           <div class="plan-scroll">
             <table class="plan-grid">
@@ -180,46 +153,10 @@ export class RotationPlanComponent {
     saveJson('cs.planView', v);
   }
 
-  /** Who comes in / goes out at the start of each shift (null for the first shift). */
-  readonly changes = computed(() => {
-    const shifts = this.match().plan?.shifts ?? [];
-    return shifts.map((s, i) => (i === 0 ? null : {
-      inIds: s.filter(id => !shifts[i - 1].includes(id)),
-      outIds: shifts[i - 1].filter(id => !s.includes(id)),
-    }));
-  });
-
-  /** First names, with a last-name initial when two players share a first name. */
-  private readonly shortNames = computed(() => {
-    const rows = this.rows();
-    const first = (n: string) => n.trim().split(/\s+/)[0] ?? n;
-    const counts = new Map<string, number>();
-    for (const p of rows) counts.set(first(p.name), (counts.get(first(p.name)) ?? 0) + 1);
-    return new Map(rows.map(p => {
-      const f = first(p.name);
-      const rest = p.name.trim().split(/\s+/).slice(1).join(' ');
-      return [p.id, (counts.get(f) ?? 0) > 1 && rest ? `${f} ${rest[0]}.` : f];
-    }));
-  });
+  private readonly names = computed(() => shortNames(this.rows()));
 
   short(id: string): string {
-    return this.shortNames().get(id) ?? '?';
-  }
-
-  shortList(ids: string[]): string {
-    return ids.map(id => this.short(id)).join(', ');
-  }
-
-  /** "P1 · 0:00–4:00" */
-  shiftLabel(i: number): string {
-    const plan = this.match().plan!;
-    const per = (this.settings().periodMinutes * MINUTE) / plan.shiftsPerPeriod;
-    const k = i % plan.shiftsPerPeriod;
-    return this.i18n.t('plan.shiftLabel', {
-      period: this.i18n.t('plan.period', { n: Math.floor(i / plan.shiftsPerPeriod) + 1 }),
-      from: formatClock(k * per),
-      to: formatClock((k + 1) * per),
-    });
+    return this.names().get(id) ?? '?';
   }
 
   minutesOf(id: string): string {

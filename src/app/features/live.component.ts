@@ -4,6 +4,8 @@ import { I18nService } from '../core/i18n/i18n.service';
 import * as E from '../core/game-engine';
 import { Game, Player, PlayerClock } from '../core/models';
 import { DialogService } from '../core/dialog.service';
+import { ShiftListComponent } from './shift-list.component';
+import { loadJson, saveJson } from '../core/storage';
 
 interface Card {
   p: Player;
@@ -21,6 +23,7 @@ const EVEN_MS = 30_000;
 @Component({
   selector: 'app-live',
   changeDetection: ChangeDetectionStrategy.OnPush,
+  imports: [ShiftListComponent],
   template: `
     @let g = game();
     <div class="subbar">
@@ -81,9 +84,26 @@ const EVEN_MS = 30_000;
         @if (stale()) {
           <p class="small-text">{{ i18n.t('live.replanHint') }}</p>
           <button class="primary small" type="button" (click)="store.replanGame()">{{ i18n.t('live.replan') }}</button>
-        } @else {
-          <button class="link small-text" type="button" (click)="store.replanGame()">{{ i18n.t('live.replan') }}</button>
         }
+        <div class="plan-live-actions">
+          <button class="ghost small" type="button" [attr.aria-expanded]="showPlan()" (click)="togglePlan()">
+            {{ showPlan() ? i18n.t('live.hidePlan') : i18n.t('live.showPlan') }}
+          </button>
+          @if (!stale()) {
+            <button class="link small-text" type="button" (click)="store.replanGame()">{{ i18n.t('live.replan') }}</button>
+          }
+        </div>
+        @if (showPlan() && shift(); as sh) {
+          <p class="muted small-text plan-edit-hint">{{ i18n.t('live.planEditHint') }}</p>
+          <app-shift-list [shifts]="g.plan.shifts" [shiftsPerPeriod]="g.plan.shiftsPerPeriod" [periodMinutes]="g.settings.periodMinutes"
+            [onCourt]="g.settings.onCourt" [players]="planPlayers()" [fromIndex]="sh.index" [currentIndex]="sh.index"
+            (toggle)="store.toggleGamePlanCell($event.shift, $event.id)" />
+        }
+      </section>
+    } @else if (!g.plan && g.status !== 'ready') {
+      <section class="plan-live none">
+        <span class="muted small-text grow">{{ i18n.t('live.noPlan') }}</span>
+        <button class="ghost small" type="button" (click)="createPlan()">{{ i18n.t('live.createPlan') }}</button>
       </section>
     }
 
@@ -234,6 +254,22 @@ export class LiveComponent {
   readonly nextChange = computed(() => E.nextPlannedChange(this.game()));
   readonly elapsed = computed(() => E.totalElapsedMs(this.game()));
   readonly stale = computed(() => E.planIsStale(this.game()));
+
+  /** Plan list open on the game screen (remembered on this phone). */
+  readonly showPlan = signal(loadJson<boolean>('cs.livePlanOpen', false) === true);
+  /** Players who can be planned now: available ones, in roster order. */
+  readonly planPlayers = computed(() => this.game().players.filter(p => this.game().available.includes(p.id)));
+
+  togglePlan(): void {
+    this.showPlan.update(v => !v);
+    saveJson('cs.livePlanOpen', this.showPlan());
+  }
+
+  createPlan(): void {
+    this.store.createGamePlan();
+    this.showPlan.set(true);
+    saveJson('cs.livePlanOpen', true);
+  }
 
   readonly showSuggestions = computed(() => {
     const s = this.game().status;

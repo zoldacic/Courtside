@@ -1,5 +1,5 @@
 import {
-  MINUTE, addPlayer, currentShift, nextPlannedChange, planIsStale, plannedCourt, replanRest, averagePlayedMs, bench, createGame, finishGame, formatClock, isSubDue,
+  MINUTE, addPlayer, createPlanMidGame, currentShift, toggleGamePlanCell, nextPlannedChange, planIsStale, plannedCourt, replanRest, averagePlayedMs, bench, createGame, finishGame, formatClock, isSubDue,
   markAvailable, markUnavailable, pauseClock, periodRemainingMs, seasonStats, sendIn, startClock,
   substitute, suggestStarters, suggestSubs, tick, totalElapsedMs, undoLastSub,
 } from './game-engine';
@@ -260,4 +260,36 @@ describe('following a rotation plan', () => {
     expect(later[0]).toContain('f');
     expect(planIsStale(g)).toBe(false);
   });
+
+  it('lets the coach change the current and later shifts, never played ones', () => {
+    let g = startClock(planned(), 0);
+    g = tick(g, 6 * MINUTE); // in shift 1
+    const before = g.plan!.shifts[0];
+    expect(toggleGamePlanCell(g, 0, 'f')).toBe(g);
+    g = toggleGamePlanCell(g, 2, 'a');
+    expect(g.plan!.shifts[2]).toEqual(['a', 'c', 'd', 'e', 'f', 'g']);
+    g = toggleGamePlanCell(g, 2, 'g');
+    expect(g.plan!.shifts[2]).toEqual(['a', 'c', 'd', 'e', 'f']);
+    expect(g.plan!.shifts[0]).toBe(before);
+    // Editing the current shift changes what is suggested right now: keep c on, don't bring f in.
+    expect(suggestSubs(g)).toEqual([{ outId: 'c', inId: 'f' }, { outId: 'd', inId: 'g' }]);
+    g = toggleGamePlanCell(g, 1, 'f');
+    g = toggleGamePlanCell(g, 1, 'c');
+    expect(suggestSubs(g)).toEqual([{ outId: 'd', inId: 'g' }]);
+  });
 });
+
+describe('creating a plan in the middle of a game', () => {
+  it('starts from who is on court and evens out minutes for the rest', () => {
+    let g = startClock(newGame(), 0);
+    g = tick(g, 3 * MINUTE); // a–e 3 min, f g 0
+    g = createPlanMidGame(g, 2);
+    expect(g.plan!.shiftMs).toBe(5 * MINUTE);
+    expect(g.plan!.shifts.length).toBe(4);
+    expect(g.plan!.shifts[0]).toEqual(g.onCourt); // shift in progress = reality
+    expect(g.plan!.shifts[1]).toEqual(expect.arrayContaining(['f', 'g']));
+    expect(g.plan!.shifts.slice(1).every(s => s.length === 5)).toBe(true);
+    expect(createPlanMidGame(g)).toBe(g);
+  });
+});
+

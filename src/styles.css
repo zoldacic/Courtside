@@ -664,3 +664,11 @@ html { overflow-x: clip; }
   font: inherit; font-weight: 800; font-size: 0.9rem; cursor: pointer;
 }
 app-rotation-plan { display: block; }
+.plan-live-actions { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 8px; flex-wrap: wrap; }
+.plan-live.none { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.plan-edit-hint { margin: 10px 0 6px; }
+.shift.current { border-color: var(--brand); box-shadow: 0 0 0 2px var(--accent-soft); }
+.now-tag { margin-left: 8px; font-size: 0.7rem; font-weight: 800; text-transform: uppercase; padding: 1px 8px; border-radius: 999px; background: var(--brand); color: var(--brand-ink); }
+.suggest ul { grid-template-columns: minmax(0, 1fr); }
+.suggest li { min-width: 0; }
+.suggest li .primary { flex: none; }

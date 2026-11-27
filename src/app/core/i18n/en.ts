@@ -222,6 +222,12 @@ export const en = {
   'plan.viewList': 'Shift by shift',
   'plan.viewTable': 'Table',
   'plan.shiftLabel': '{period} · {from}–{to}',
+  'plan.now': 'Now',
+  'live.showPlan': 'Show & edit plan',
+  'live.hidePlan': 'Hide plan',
+  'live.noPlan': 'No rotation plan for this game.',
+  'live.createPlan': 'Make a plan for the rest',
+  'live.planEditHint': 'Changes apply from now. Tap a name to move them on or off court.',
 } as const;
 
 export type TranslationKey = keyof typeof en;

@@ -4,7 +4,7 @@
  * and so a game survives the app being closed: on reopen, `tick(game, Date.now())` catches up.
  */
 import { Game, GamePlan, GameSettings, Player, PlayerClock, PlayerSeasonStats, SubSuggestion } from './models';
-import { generatePlan } from './rotation';
+import { defaultShiftsPerPeriod, generatePlan, shiftCount, toggleCell } from './rotation';
 
 export const MINUTE = 60_000;
 
@@ -389,4 +389,23 @@ export function replanRest(game: Game): Game {
     playedShifts,
   });
   return { ...game, plan: { ...plan, shifts: next.shifts } };
+}
+
+/** Edit the plan during a game: only the current and later shifts can change. */
+export function toggleGamePlanCell(game: Game, shift: number, id: string): Game {
+  const now = currentShift(game);
+  if (!game.plan || !now || shift < now.index || !game.players.some(p => p.id === id)) return game;
+  const order = game.players.map(p => p.id);
+  const next = toggleCell({ shiftsPerPeriod: game.plan.shiftsPerPeriod, shifts: game.plan.shifts }, shift, id, order);
+  return { ...game, plan: { ...game.plan, shifts: next.shifts } };
+}
+
+/** No plan yet? Make one for the rest of the game, starting from who is on court now. */
+export function createPlanMidGame(game: Game, shiftsPerPeriod = defaultShiftsPerPeriod(game.settings.periodMinutes, game.settings.subEveryMinutes)): Game {
+  if (game.plan) return game;
+  const total = shiftCount({ periods: game.settings.periods, shiftsPerPeriod });
+  const shiftMs = (game.settings.periodMinutes * MINUTE) / shiftsPerPeriod;
+  // Shifts already played are left empty — the minutes actually played are what count.
+  const blank: Game = { ...game, plan: { shiftMs, shiftsPerPeriod, shifts: Array.from({ length: total }, () => []) } };
+  return replanRest(blank);
 }
