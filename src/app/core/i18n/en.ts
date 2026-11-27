@@ -61,6 +61,8 @@ export const en = {
   'live.out': 'Not playing',
   'live.courtCount': '{count}/{max}',
   'live.played': 'Played',
+  'live.playTime': 'Play time',
+  'live.playTimeAvg': 'avg {time}',
   'live.onFor': 'On {time}',
   'live.waiting': 'Waiting {time}',
   'live.vsAvg': '{diff} vs avg',

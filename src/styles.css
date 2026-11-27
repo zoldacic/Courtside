@@ -695,3 +695,9 @@ app-rotation-plan { display: block; }
 .period-table .pt-name { text-align: left; font-weight: 600; position: sticky; left: 0; background: var(--bg); }
 .period-table td.zero { color: var(--muted); }
 .period-table .pt-total { font-weight: 800; }
+
+/* Live: everyone's minutes at a glance, right under the clock. */
+.playtime { margin-top: 12px; padding: 10px 14px 12px; border-radius: var(--radius); background: var(--surface); border: 1px solid var(--border); }
+.playtime-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; margin-bottom: 6px; }
+.playtime .plan-minutes { margin: 0; }
+.pm-chip.on { background: var(--accent); color: var(--accent-text); }

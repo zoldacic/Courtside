@@ -63,6 +63,8 @@ export const sv: Record<TranslationKey, string> = {
   'live.out': 'Spelar inte',
   'live.courtCount': '{count}/{max}',
   'live.played': 'Spelat',
+  'live.playTime': 'Speltid',
+  'live.playTimeAvg': 'snitt {time}',
   'live.onFor': 'Inne {time}',
   'live.waiting': 'Väntat {time}',
   'live.vsAvg': '{diff} mot snitt',

@@ -6,6 +6,7 @@ import { Game, Player, PlayerClock } from '../core/models';
 import { DialogService } from '../core/dialog.service';
 import { ShiftListComponent } from './shift-list.component';
 import { loadJson, saveJson } from '../core/storage';
+import { shortNames } from '../core/names';
 
 interface Card {
   p: Player;
@@ -52,6 +53,18 @@ const EVEN_MS = 30_000;
           <button class="ghost small" type="button" (click)="discard()">{{ i18n.t('live.discard') }}</button>
         } @else {
           <button class="ghost small" type="button" (click)="end()">{{ i18n.t('live.endGame') }}</button>
+        }
+      </div>
+    </section>
+
+    <section class="playtime" [attr.aria-label]="i18n.t('live.playTime')">
+      <div class="playtime-head">
+        <strong>{{ i18n.t('live.playTime') }}</strong>
+        <span class="muted small-text">{{ i18n.t('live.playTimeAvg', { time: fmt(avgMs()) }) }}</span>
+      </div>
+      <div class="plan-minutes">
+        @for (t of playTimes(); track t.id) {
+          <span class="pm-chip" [class.on]="t.on"><span class="pm-name">{{ t.name }}</span><strong>{{ fmt(t.ms) }}</strong></span>
         }
       </div>
     </section>
@@ -248,6 +261,17 @@ export class LiveComponent {
       return p && c ? [{ p, c, diff: c.playedMs - avg, bar: (c.playedMs / max) * 100 }] : [];
     });
   };
+
+  /** Everyone here, in squad order, with minutes so far: always visible near the clock. */
+  readonly playTimes = computed(() => {
+    const g = this.game();
+    const here = new Set(g.available);
+    const players = g.players.filter(p => here.has(p.id));
+    const short = shortNames(players);
+    const on = new Set(g.onCourt);
+    return players.map(p => ({ id: p.id, name: short.get(p.id) ?? p.name, ms: g.clocks[p.id]?.playedMs ?? 0, on: on.has(p.id) }));
+  });
+  readonly avgMs = computed(() => E.averagePlayedMs(this.game()));
 
   readonly court = computed(() => this.cardsFor(this.game().onCourt));
   /** Bench ordered by who needs minutes most. */
