@@ -204,14 +204,14 @@ input:not([type="checkbox"]):not([type="file"]) {
 
 /* ---------- setup ---------- */
 .field { display: grid; gap: 6px; margin: 8px 0 12px; font-weight: 600; font-size: 0.9rem; }
-.steppers { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.steppers { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; }
 .stepper { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 10px 12px; }
 .stepper-label { display: block; font-size: 0.8rem; color: var(--muted); font-weight: 600; min-height: 2.2em; }
 .stepper-row { display: flex; align-items: center; justify-content: space-between; gap: 6px; margin-top: 4px; }
 .stepper-row .icon-btn { width: 40px; height: 40px; }
 .stepper output { font-size: 1.15rem; font-weight: 800; font-variant-numeric: tabular-nums; text-align: center; flex: 1; }
 
-.checklist { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 16px; }
+.checklist { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px; margin-bottom: 16px; }
 .checklist label {
   display: flex; align-items: center; gap: 8px;
   min-height: 52px; padding: 6px 10px;
@@ -221,7 +221,7 @@ input:not([type="checkbox"]):not([type="file"]) {
 }
 .checklist label.checked { border-color: var(--accent); background: var(--accent-soft); }
 .checklist input { width: 20px; height: 20px; accent-color: var(--accent); flex: none; }
-.checklist .name { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.checklist .name { min-width: 0; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 /* ---------- live ---------- */
 .scoreboard {
@@ -264,7 +264,7 @@ input:not([type="checkbox"]):not([type="file"]) {
 .hint { font-size: 0.85rem; color: var(--muted); margin: 0 0 8px; min-height: 1.4em; }
 .hint.active { color: var(--accent); font-weight: 600; }
 
-.cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
+.cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(150px, 100%), 1fr)); gap: 10px; }
 .pcard-wrap { position: relative; }
 .pcard {
   width: 100%;
@@ -281,8 +281,10 @@ input:not([type="checkbox"]):not([type="file"]) {
 }
 .pcard.court { background: var(--court); border-color: var(--court-border); }
 .pcard.selected { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); transform: translateY(-1px); }
-.pc-head { display: flex; align-items: center; gap: 8px; padding-right: 30px; }
-.pc-head .name { font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pc-head { display: flex; align-items: center; gap: 8px; min-width: 0; }
+/* Room for the corner button (×, can't play) only on cards that have one. */
+.pcard-wrap:has(.corner-btn) .pc-head { padding-right: 30px; }
+.pc-head .name { min-width: 0; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .pcard .mins { font-size: 1.7rem; font-weight: 800; font-variant-numeric: tabular-nums; line-height: 1.1; }
 .pc-meta { display: flex; justify-content: space-between; gap: 6px; font-size: 0.75rem; color: var(--muted); flex-wrap: wrap; }
 .diff.over { color: var(--over); font-weight: 700; }
@@ -508,7 +510,7 @@ summary { cursor: pointer; color: var(--muted); font-weight: 600; min-height: 40
 .seat.unseated { background: transparent; border-color: var(--danger); border-style: dashed; }
 .seat.spare { background: transparent; border-color: var(--ok); opacity: 0.5; }
 
-.checklist.compact { grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); }
+.checklist.compact { grid-template-columns: repeat(auto-fill, minmax(min(140px, 100%), 1fr)); }
 .gameday .steppers { margin-bottom: 12px; }
 .delete-match { margin: 8px 0 16px; }
 
@@ -567,3 +569,17 @@ summary { cursor: pointer; color: var(--muted); font-weight: 600; min-height: 40
 .seat-status .own-count { margin-top: 2px; font-weight: 600; color: var(--muted); font-size: 0.85rem; }
 .cars-hint { margin: 12px 0 6px; }
 .live-text { color: var(--due); font-weight: 800; }
+
+/* Long names must shorten with "…", never widen the page: grid and flex children may shrink. */
+.cards > *, .pcard, .checklist > li, .checklist label, .steppers > *, .match-list > li, .roster li > *, .summary-list li > *, .helpers li > *, .cars li > * { min-width: 0; }
+/* Last-resort guard: if something is still too wide, clip it rather than let the phone zoom the page out. */
+html { overflow-x: clip; }
+/* Player names on cards and checklists wrap to two lines instead of being cut short. */
+.pc-head .name, .checklist .name {
+  white-space: normal;
+  overflow-wrap: anywhere;
+  line-height: 1.15;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+}
