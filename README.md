@@ -6,7 +6,7 @@ players are called up, kiosk and score-table volunteers for home games, cars and
 games) and, on game day, tracks fair playing time. Swedish by default, English available.
 (The folder is still called `courtside`, the app's working name.)
 
-**Live app:** https://zoldacic.github.io/courtside/ — every push to `main` is tested, built and
+**Live app:** https://zoldacic.github.io/Courtside/ — every push to `main` is tested, built and
 published by `.github/workflows/pages.yml`. On Android: open it in Chrome → *Add to Home screen*.
 
 ## Features
