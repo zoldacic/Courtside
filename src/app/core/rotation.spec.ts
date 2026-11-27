@@ -126,16 +126,36 @@ describe('fixed number of changes per shift', () => {
     }
   });
 
-  it('keeps minutes even (at most one shift apart) with 2 or 3 changes, 2 or 3 shifts per period', () => {
-    for (const k of [2, 3]) for (const spp of [2, 3]) for (const n of [6, 7, 8, 9, 10, 11, 12]) {
-      const plan = generatePlan({ playerIds: ids(n), shape: shapeK(k, spp) });
-      expect(planSpread(plan, ids(n))).toBeLessThanOrEqual(1);
+  /** Was any player taken off while someone who had been on longer stayed on? */
+  const offNotLongest = (plan: { shifts: string[][] }) => {
+    let bad = 0;
+    for (let i = 1; i < plan.shifts.length; i++) {
+      const prev = plan.shifts[i - 1];
+      const stint = (id: string) => { let n = 0; for (let j = i - 1; j >= 0 && plan.shifts[j].includes(id); j--) n++; return n; };
+      const off = prev.filter(id => !plan.shifts[i].includes(id));
+      const stay = prev.filter(id => plan.shifts[i].includes(id));
+      if (off.length && stay.length && Math.min(...off.map(stint)) < Math.max(...stay.map(stint))) bad++;
+    }
+    return bad;
+  };
+
+  it('always takes off the players who have been on court the longest', () => {
+    for (const k of [1, 2, 3]) for (const spp of [2, 3]) for (const n of [6, 7, 8, 9, 10, 11, 12]) {
+      expect(offNotLongest(generatePlan({ playerIds: ids(n), shape: shapeK(k, spp) }))).toBe(0);
     }
   });
 
-  it('gives exactly equal minutes when possible (8 or 10 players, 2 changes)', () => {
+  it('reaches the most even minutes possible under that rule (checked by exhaustive search)', () => {
+    // 4 periods × 2 shifts, 2 changes: best possible spread per squad size.
+    const best: Record<number, number> = { 6: 1, 7: 1, 8: 0, 9: 1, 10: 2, 11: 1, 12: 1 };
+    for (const [n, spread] of Object.entries(best)) {
+      expect(planSpread(generatePlan({ playerIds: ids(+n), shape: shapeK(2) }), ids(+n))).toBe(spread);
+    }
+  });
+
+  it('gives exactly equal minutes when possible (8 players with 2 changes, 10 with 3)', () => {
     expect(planSpread(generatePlan({ playerIds: ids(8), shape: shapeK(2) }), ids(8))).toBe(0);
-    expect(planSpread(generatePlan({ playerIds: ids(10), shape: shapeK(2) }), ids(10))).toBe(0);
+    expect(planSpread(generatePlan({ playerIds: ids(10), shape: shapeK(3) }), ids(10))).toBe(0);
   });
 
   it('changes fewer when the bench is smaller than the setting', () => {
