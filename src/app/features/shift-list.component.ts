@@ -42,6 +42,11 @@ import { shortNames } from '../core/names';
               <div class="shift-change muted small-text">{{ i18n.t('live.noChange') }}</div>
             }
           }
+          @if (i === switchIndex()) {
+            <button class="primary block switch-now" type="button" (click)="picked.set(null); switchNow.emit()">
+              {{ i18n.t('live.switchNow') }}
+            </button>
+          }
           @if (picked(); as pk) {
             @if (pk.shift === i) {
               <p class="pick-hint" role="status">
@@ -108,6 +113,9 @@ export class ShiftListComponent {
   readonly lockedCount = input(-1);
   readonly canUnlock = input(true);
   readonly lock = output<number>();
+  /** Shift that "Byt nu" would start (-1 = none): the button is shown inside that shift's box. */
+  readonly switchIndex = input(-1);
+  readonly switchNow = output<void>();
   readonly unlock = output<number>();
 
   /** One player off, another on, in the same shift. */

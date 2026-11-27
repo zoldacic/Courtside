@@ -518,9 +518,8 @@ export function switchNow(game: Game): Game {
   const shift = currentShift(game);
   if (!plan || !shift || game.status === 'ready' || game.status === 'finished') return game;
   const t = totalElapsedMs(game);
-  const due = planSubs(game);
-  const target = due.length > 0 ? shift.index : shift.index + 1;
-  if (target >= plan.shifts.length) return game;
+  const target = switchTarget(game);
+  if (target === null) return game;
   const lineup = plannedCourt(game, target);
   const out = game.onCourt.filter(id => !lineup.includes(id));
   const inn = lineup.filter(id => !game.onCourt.includes(id) && game.available.includes(id));
@@ -575,4 +574,12 @@ export function minutesByPeriod(game: Game, id: string): number[] | null {
 /** True when the game recorded minutes per period (any player with court time has them). */
 export function hasPeriodMinutes(game: Game): boolean {
   return game.players.every(p => minutesByPeriod(game, p.id) !== null);
+}
+
+/** The shift "Byt nu" would start: the current one if its change isn't made yet, else the next. */
+export function switchTarget(game: Game): number | null {
+  const shift = currentShift(game);
+  if (!game.plan || !shift || game.status === 'ready' || game.status === 'finished') return null;
+  const target = planSubs(game).length > 0 ? shift.index : shift.index + 1;
+  return target < game.plan.shifts.length ? target : null;
 }

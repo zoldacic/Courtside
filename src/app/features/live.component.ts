@@ -84,7 +84,7 @@ const EVEN_MS = 30_000;
         } @else {
           <p class="plan-next">{{ i18n.t('live.planLast') }}</p>
         }
-        @if (canSwitchNow()) {
+        @if (canSwitchNow() && !showPlan()) {
           <button class="primary block switch-now" type="button" (click)="store.switchNow()">{{ i18n.t('live.switchNow') }}</button>
         }
         @if (stale()) {
@@ -103,6 +103,7 @@ const EVEN_MS = 30_000;
           <p class="muted small-text plan-edit-hint">{{ i18n.t(g.status === 'ready' ? 'live.planEditHintReady' : 'live.planEditHint') }}</p>
           <app-shift-list [shifts]="g.plan.shifts" [shiftsPerPeriod]="g.plan.shiftsPerPeriod" [periodMinutes]="g.settings.periodMinutes"
             [onCourt]="g.settings.onCourt" [players]="planPlayers()" [fromIndex]="sh.index" [currentIndex]="sh.index"
+            [switchIndex]="switchIdx()" (switchNow)="store.switchNow()"
             [lockedCount]="lockedLive()" (lock)="store.lockGameShift($event)" (unlock)="store.unlockGameShift($event)"
             [starts]="g.plan.starts ?? null" [periods]="g.settings.periods"
             (toggle)="store.toggleGamePlanCell($event.shift, $event.id)"
@@ -274,6 +275,7 @@ export class LiveComponent {
     this.followedTimer = setTimeout(() => this.showFollowed.set(false), 4000);
   });
   /** "Byt nu" is offered during play when there is a change left to make. */
+  readonly switchIdx = computed(() => E.switchTarget(this.game()) ?? -1);
   readonly canSwitchNow = computed(() => {
     const g = this.game();
     const s = g.status;
