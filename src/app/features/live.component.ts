@@ -23,6 +23,9 @@ const EVEN_MS = 30_000;
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     @let g = game();
+    <div class="subbar">
+      <button class="link back" type="button" (click)="store.showMatchList()">‹ {{ i18n.t('match.back') }}</button>
+    </div>
     <section class="scoreboard" [class.due]="store.subDue()">
       <div class="score-top">
         <span class="period">{{ i18n.t('live.periodOf', { n: g.period + 1, total: g.settings.periods }) }}</span>

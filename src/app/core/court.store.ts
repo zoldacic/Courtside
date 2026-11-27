@@ -33,6 +33,13 @@ export class CourtStore {
   readonly matches = signal<Match[]>(this.saved.matches);
   /** Match open in the Matches tab. */
   readonly openMatchId = signal<string | null>(null);
+  /** While a game is being tracked: true = the coach stepped out to the match list / another match. */
+  readonly browsingMatches = signal(false);
+  /** A tracked game that hasn't finished yet. */
+  readonly liveGame = computed(() => {
+    const g = this.game();
+    return g && g.status !== 'finished' ? g : null;
+  });
   readonly openMatch = computed(() => this.matches().find(m => m.id === this.openMatchId()) ?? null);
   /** Finished games, newest first. */
   readonly history = signal<Game[]>(this.saved.history);
@@ -117,6 +124,20 @@ export class CourtStore {
 
   // ---------- matches ----------
 
+  /** Back to the list of matches (also while a game is being tracked). */
+  showMatchList(): void {
+    this.openMatchId.set(null);
+    this.browsingMatches.set(true);
+    this.tab.set('matches');
+  }
+
+  /** Back to the game being tracked. */
+  showLiveGame(): void {
+    this.openMatchId.set(null);
+    this.browsingMatches.set(false);
+    this.tab.set('matches');
+  }
+
   createMatch(): string {
     const m: Match = {
       id: newId(),
@@ -131,6 +152,7 @@ export class CourtStore {
       cars: [],
     };
     this.matches.update(ms => [...ms, m]);
+    this.browsingMatches.set(true);
     this.openMatchId.set(m.id);
     return m.id;
   }
@@ -194,6 +216,7 @@ export class CourtStore {
     const m = this.matches().find(x => x.id === matchId);
     if (!m) return;
     const gameId = this.newGame(presentIds, settings, m.opponent, matchId);
+    this.showLiveGame();
     this.updateMatch(matchId, { gameId });
   }
 
@@ -222,10 +245,12 @@ export class CourtStore {
   }
 
   endGame(): void {
+    this.browsingMatches.set(false);
     this.mutate((g, now) => E.finishGame(g, now));
   }
 
   discardGame(): void {
+    this.browsingMatches.set(false);
     const g = this.game();
     if (g?.matchId) this.updateMatch(g.matchId, { gameId: undefined });
     this.game.set(null);

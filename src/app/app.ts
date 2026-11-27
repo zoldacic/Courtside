@@ -42,7 +42,7 @@ import { AppUpdateService } from './core/app-update.service';
           @let g = store.game();
           @if (g && g.status === 'finished') {
             <app-summary [game]="g" mode="justFinished" />
-          } @else if (g) {
+          } @else if (g && !store.browsingMatches()) {
             <app-live />
           } @else if (store.openMatch(); as m) {
             <app-match-detail [match]="m" />
@@ -75,7 +75,7 @@ import { AppUpdateService } from './core/app-update.service';
     <nav class="tabbar" [attr.aria-label]="i18n.t('app.name')">
       @for (t of tabs; track t.id) {
         <button type="button" [class.active]="store.tab() === t.id" [attr.aria-current]="store.tab() === t.id ? 'page' : null"
-          (click)="store.tab.set(t.id)">
+          (click)="selectTab(t.id)">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path [attr.d]="t.icon" /></svg>
           <span>{{ i18n.t(t.label) }}</span>
           @if (t.id === 'matches' && store.subDue() && store.tab() !== 'matches') {
@@ -95,7 +95,9 @@ export class App {
   /** Which screen is showing; jump to the top whenever it changes. */
   private readonly screen = computed(() => {
     const g = this.store.game();
-    const gameScreen = !g ? `match-${this.store.openMatchId() ?? 'list'}` : g.status === 'finished' ? 'summary' : 'live';
+    const gameScreen = g?.status === 'finished' ? 'summary'
+      : g && !this.store.browsingMatches() ? 'live'
+      : `match-${this.store.openMatchId() ?? 'list'}`;
     return `${this.store.tab()}:${gameScreen}:${this.store.viewingId() ?? ''}`;
   });
 
@@ -116,4 +118,18 @@ export class App {
     { id: 'team', label: 'tab.team', icon: 'M16 20v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M9 10a4 4 0 1 0 0-8 4 4 0 0 0 0 8Zm13 10v-2a4 4 0 0 0-3-3.9M16 2.1a4 4 0 0 1 0 7.8' },
     { id: 'history', label: 'tab.history', icon: 'M4 20V10m6 10V4m6 16v-7m6 7H2' },
   ];
+
+  /** Tapping the tab you're already on takes you to its start: the match list for Matches. */
+  selectTab(id: Tab): void {
+    if (id === 'matches' && this.store.tab() === 'matches') {
+      const g = this.store.game();
+      if (g && g.status === 'finished') return;
+      if (this.store.openMatchId()) this.store.openMatchId.set(null);
+      else if (g && !this.store.browsingMatches()) this.store.showMatchList();
+      else if (g) this.store.showLiveGame();
+      return;
+    }
+    this.store.tab.set(id);
+  }
 }
+

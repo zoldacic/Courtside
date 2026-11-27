@@ -16,6 +16,17 @@ import { Match } from '../core/models';
         <button class="primary small" type="button" (click)="store.createMatch()">+ {{ i18n.t('matches.new') }}</button>
       </div>
 
+      @if (store.liveGame(); as g) {
+        <button class="live-banner" type="button" [class.due]="store.subDue()" (click)="store.showLiveGame()">
+          <span class="live-dot" aria-hidden="true"></span>
+          <span class="grow">
+            <strong>{{ store.subDue() ? i18n.t('live.subDue') : (g.opponent ? i18n.t('matches.liveVs', { opponent: g.opponent }) : i18n.t('matches.liveNow')) }}</strong>
+            <span class="small-text">{{ i18n.t('live.periodOf', { n: g.period + 1, total: g.settings.periods }) }}</span>
+          </span>
+          <span class="live-open">{{ i18n.t('matches.openLive') }} ›</span>
+        </button>
+      }
+
       @if (!store.matches().length) {
         <div class="empty-card">
           <p>{{ i18n.t('matches.empty') }}</p>

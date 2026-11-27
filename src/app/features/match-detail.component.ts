@@ -21,7 +21,10 @@ interface Stepper {
   imports: [HelperListComponent],
   template: `
     @let m = match();
-    <button class="link back" type="button" (click)="store.openMatchId.set(null)">‹ {{ i18n.t('match.back') }}</button>
+    <div class="subbar">
+      <button class="link back" type="button" (click)="store.openMatchId.set(null)">‹ {{ i18n.t('match.back') }}</button>
+      <button class="primary small" type="button" (click)="store.createMatch()">+ {{ i18n.t('matches.new') }}</button>
+    </div>
 
     <section class="match-hero" [class.away]="!m.home">
       <span class="ha-big">{{ i18n.t(m.home ? 'matches.home' : 'matches.away') }}</span>
@@ -152,7 +155,9 @@ interface Stepper {
     <!-- Game day -->
     <section class="card gameday">
       <h2>{{ i18n.t('match.gameDay') }}</h2>
-      @if (summaryGame(); as g) {
+      @if (isLiveHere()) {
+        <button class="primary big block" type="button" (click)="store.showLiveGame()">{{ i18n.t('matches.openLive') }}</button>
+      } @else if (summaryGame(); as g) {
         <button class="primary block" type="button" (click)="openSummary(g.id)">{{ i18n.t('match.viewSummary') }}</button>
       } @else if (otherGameRunning()) {
         <p class="warn">{{ i18n.t('match.otherGame') }}</p>
@@ -246,6 +251,8 @@ export class MatchDetailComponent {
     const id = this.match().gameId;
     return id ? this.store.history().find(g => g.id === id) ?? null : null;
   });
+
+  readonly isLiveHere = computed(() => this.store.liveGame()?.matchId === this.match().id);
 
   readonly otherGameRunning = computed(() => {
     const g = this.store.game();

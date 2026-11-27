@@ -25,6 +25,8 @@
   --away: #4a5568;
   --radius: 14px;
   --tap: 48px;
+  /* Height of the blue header below the safe area; sticky bars sit right under it. */
+  --topbar-h: 54px;
   color-scheme: light;
 }
 
@@ -68,7 +70,7 @@ html, body {
   -webkit-tap-highlight-color: transparent;
 }
 
-html { scroll-padding-bottom: 96px; scroll-padding-top: 64px; }
+html { scroll-padding-bottom: 96px; scroll-padding-top: 112px; }
 
 app-root {
   display: flex;
@@ -91,7 +93,8 @@ h1 + .muted, .section-head h1, .section-head h2 { margin: 0; }
 .topbar {
   position: sticky; top: 0; z-index: 5;
   display: flex; align-items: center; justify-content: space-between;
-  padding: calc(env(safe-area-inset-top) + 8px) 16px 10px;
+  height: calc(env(safe-area-inset-top) + var(--topbar-h));
+  padding: env(safe-area-inset-top) 16px 0;
   background: var(--brand);
   color: var(--brand-ink);
   box-shadow: inset 0 -4px 0 #ffffff;
@@ -507,7 +510,7 @@ summary { cursor: pointer; color: var(--muted); font-weight: 600; min-height: 40
 
 /* ---------- update banner ---------- */
 .update-bar {
-  position: sticky; top: calc(env(safe-area-inset-top) + 58px); z-index: 4;
+  position: sticky; top: calc(env(safe-area-inset-top) + var(--topbar-h) + 8px); z-index: 4;
   display: flex; align-items: center; gap: 10px;
   margin: 8px 16px 0; padding: 8px 8px 8px 14px;
   border-radius: 12px;
@@ -515,3 +518,27 @@ summary { cursor: pointer; color: var(--muted); font-weight: 600; min-height: 40
   font-size: 0.9rem; font-weight: 600;
 }
 .update-btn { background: #ffffff; color: var(--brand-deep); border: 0; font-weight: 800; border-radius: 10px; cursor: pointer; }
+
+/* ---------- sub navigation / live banner ---------- */
+.subbar {
+  position: sticky; top: calc(env(safe-area-inset-top) + var(--topbar-h)); z-index: 3;
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  margin: -12px -16px 8px; padding: 6px 16px;
+  background: var(--bg);
+  border-bottom: 1px solid var(--border);
+}
+.subbar .back { margin: 0; }
+.live-banner {
+  width: 100%;
+  display: flex; align-items: center; gap: 12px;
+  margin: 4px 0 12px; padding: 12px 14px;
+  border: 0; border-radius: var(--radius);
+  background: var(--brand); color: var(--brand-ink);
+  font: inherit; text-align: left; cursor: pointer;
+}
+.live-banner.due { background: var(--due); }
+.live-banner .grow { display: grid; }
+.live-open { font-weight: 800; white-space: nowrap; }
+.live-dot { width: 12px; height: 12px; border-radius: 50%; background: #ffffff; flex: none; animation: live-pulse 1.4s ease-in-out infinite; }
+@keyframes live-pulse { 50% { opacity: 0.3; } }
+@media (prefers-reduced-motion: reduce) { .live-dot { animation: none; } }
