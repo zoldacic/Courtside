@@ -259,15 +259,15 @@ export class CourtStore {
     return E.suggestStarters(playerIds, this.history(), playerIds.length);
   }
 
-  private makePlan(playerIds: string[], settings: GameSettings, shiftsPerPeriod: number): RotationPlan {
+  private makePlan(playerIds: string[], settings: GameSettings, shiftsPerPeriod: number, subsPerShift?: number): RotationPlan {
     return generatePlan({
       playerIds: this.planOrder(playerIds),
-      shape: { periods: settings.periods, periodMinutes: settings.periodMinutes, onCourt: settings.onCourt, shiftsPerPeriod },
+      shape: { periods: settings.periods, periodMinutes: settings.periodMinutes, onCourt: settings.onCourt, shiftsPerPeriod, subsPerShift },
     });
   }
 
-  generateMatchPlan(matchId: string, playerIds: string[], settings: GameSettings, shiftsPerPeriod: number): void {
-    this.updateMatch(matchId, { plan: this.makePlan(playerIds, settings, shiftsPerPeriod) });
+  generateMatchPlan(matchId: string, playerIds: string[], settings: GameSettings, shiftsPerPeriod: number, subsPerShift: number): void {
+    this.updateMatch(matchId, { plan: this.makePlan(playerIds, settings, shiftsPerPeriod, subsPerShift) });
   }
 
   toggleMatchPlanCell(matchId: string, shift: number, playerId: string): void {
@@ -314,9 +314,14 @@ export class CourtStore {
       const ids = this.players().map(p => p.id).filter(id => presentIds.includes(id));
       const shape = { periods: settings.periods, periodMinutes: settings.periodMinutes, onCourt: settings.onCourt, shiftsPerPeriod: m.plan.shiftsPerPeriod };
       // A plan made for other players or another game length is redone for who is actually here.
-      const p = planFits(m.plan, ids, shape) ? m.plan : this.makePlan(ids, settings, m.plan.shiftsPerPeriod);
+      const p = planFits(m.plan, ids, shape) ? m.plan : this.makePlan(ids, settings, m.plan.shiftsPerPeriod, m.plan.subsPerShift);
       if (p !== m.plan) this.updateMatch(matchId, { plan: p });
-      plan = { shiftMs: (settings.periodMinutes * E.MINUTE) / p.shiftsPerPeriod, shiftsPerPeriod: p.shiftsPerPeriod, shifts: p.shifts };
+      plan = {
+        shiftMs: (settings.periodMinutes * E.MINUTE) / p.shiftsPerPeriod,
+        shiftsPerPeriod: p.shiftsPerPeriod,
+        ...(p.subsPerShift ? { subsPerShift: p.subsPerShift } : {}),
+        shifts: p.shifts,
+      };
     }
     const gameId = this.newGame(presentIds, settings, m.opponent, matchId, plan);
     this.showLiveGame();

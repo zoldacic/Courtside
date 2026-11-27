@@ -80,6 +80,8 @@ export interface Game {
 export interface GamePlan {
   shiftMs: number;
   shiftsPerPeriod: number;
+  /** Players changed at each shift change; missing = free. */
+  subsPerShift?: number;
   /** Ids on court per shift, in game order. */
   shifts: string[][];
 }
@@ -136,5 +138,5 @@ export interface Match {
   /** Set once the live game for this match has been started. */
   gameId?: string;
   /** Rotation plan made before the game ("bytesschema"). */
-  plan?: { shiftsPerPeriod: number; shifts: string[][] };
+  plan?: { shiftsPerPeriod: number; subsPerShift?: number; shifts: string[][] };
 }

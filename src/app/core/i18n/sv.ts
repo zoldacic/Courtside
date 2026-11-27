@@ -234,4 +234,7 @@ export const sv: Record<TranslationKey, string> = {
   'live.planEditHintReady': 'Första passet är startuppställningen. Byt genom att trycka på den som ska ut och sedan den som ska in.',
   'plan.pickIn': '{name} ut — tryck på den som ska in.',
   'plan.pickOut': '{name} in — tryck på den som ska ut.',
+  'plan.subsPerShift': 'Byten per pass',
+  'plan.subsLine': '{n} in / {n} ut vid varje byte',
+  'plan.uneven': 'Speltiden kan inte bli jämn med så få byten — öka byten per pass eller antalet pass.',
 };

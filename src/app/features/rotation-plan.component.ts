@@ -6,7 +6,7 @@ import { GameSettings, Match } from '../core/models';
 import { loadJson, saveJson } from '../core/storage';
 import { shortNames } from '../core/names';
 import { ShiftListComponent } from './shift-list.component';
-import { badShifts, defaultShiftsPerPeriod, planFits, plannedMinutes, shiftMinutes } from '../core/rotation';
+import { DEFAULT_SUBS_PER_SHIFT, badShifts, defaultShiftsPerPeriod, planFits, planSpread, plannedMinutes, shiftMinutes } from '../core/rotation';
 
 /**
  * The pre-game rotation chart: players down the side, shifts across, a filled square where a
@@ -24,6 +24,7 @@ import { badShifts, defaultShiftsPerPeriod, planFits, plannedMinutes, shiftMinut
       </div>
       <p class="muted small-text">{{ i18n.t('plan.hint') }}</p>
 
+      <div class="steppers plan-steppers">
       <div class="stepper plan-stepper">
         <span class="stepper-label">{{ i18n.t('plan.shiftsPerPeriod') }}</span>
         <div class="stepper-row">
@@ -36,6 +37,19 @@ import { badShifts, defaultShiftsPerPeriod, planFits, plannedMinutes, shiftMinut
         <span class="muted small-text">{{ i18n.t('plan.shiftLen', { len: shiftLenText() }) }}</span>
       </div>
 
+      <div class="stepper plan-stepper">
+        <span class="stepper-label">{{ i18n.t('plan.subsPerShift') }}</span>
+        <div class="stepper-row">
+          <button type="button" class="icon-btn round" [disabled]="subs() <= 1" (click)="setSubs(subs() - 1)"
+            [attr.aria-label]="i18n.t('setup.decrease', { label: i18n.t('plan.subsPerShift') })">−</button>
+          <output>{{ subs() }}</output>
+          <button type="button" class="icon-btn round" [disabled]="subs() >= settings().onCourt" (click)="setSubs(subs() + 1)"
+            [attr.aria-label]="i18n.t('setup.increase', { label: i18n.t('plan.subsPerShift') })">+</button>
+        </div>
+        <span class="muted small-text">{{ i18n.t('plan.subsLine', { n: subs() }) }}</span>
+      </div>
+      </div>
+
       @if (!m.plan) {
         <button class="ghost block" type="button" (click)="generate()">{{ i18n.t('plan.create') }}</button>
       } @else {
@@ -44,6 +58,9 @@ import { badShifts, defaultShiftsPerPeriod, planFits, plannedMinutes, shiftMinut
             <span class="grow">{{ i18n.t('plan.stale') }}</span>
             <button class="primary small" type="button" (click)="generate()">{{ i18n.t('plan.redo') }}</button>
           </div>
+        }
+        @if (uneven()) {
+          <p class="warn small-text">{{ i18n.t('plan.uneven') }}</p>
         }
         @for (i of bad(); track i) {
           <p class="warn small-text">{{ i18n.t('plan.badShift', { n: i + 1, count: m.plan.shifts[i].length, need: settings().onCourt }) }}</p>
@@ -131,7 +148,13 @@ export class RotationPlanComponent {
   readonly spp = linkedSignal(() =>
     this.match().plan?.shiftsPerPeriod ?? defaultShiftsPerPeriod(this.settings().periodMinutes, this.settings().subEveryMinutes));
 
-  private readonly shape = computed(() => ({ ...this.settings(), shiftsPerPeriod: this.spp() }));
+  /** Players changed at each shift change. Remembered on this phone; default 2 in / 2 out. */
+  readonly subs = linkedSignal(() =>
+    this.match().plan?.subsPerShift ?? Math.min(this.settings().onCourt, loadJson<number>('cs.subsPerShift', DEFAULT_SUBS_PER_SHIFT) || DEFAULT_SUBS_PER_SHIFT));
+
+  private readonly shape = computed(() => ({ ...this.settings(), shiftsPerPeriod: this.spp(), subsPerShift: this.subs() }));
+  /** Minutes can't be shared evenly with these settings (e.g. 1 change per shift and a big squad). */
+  readonly uneven = computed(() => !!this.match().plan && planSpread(this.match().plan!, this.playerIds()) > 1);
   readonly fits = computed(() => planFits(this.match().plan, this.playerIds(), this.shape()));
   readonly bad = computed(() => (this.match().plan ? badShifts(this.match().plan!, this.settings().onCourt) : []));
   readonly periods = computed(() => Array.from({ length: Math.round((this.match().plan?.shifts.length ?? 0) / (this.match().plan?.shiftsPerPeriod || 1)) }, (_, i) => i));
@@ -177,7 +200,13 @@ export class RotationPlanComponent {
     if (this.match().plan) this.generate();
   }
 
+  setSubs(n: number): void {
+    this.subs.set(n);
+    saveJson('cs.subsPerShift', n);
+    if (this.match().plan) this.generate();
+  }
+
   generate(): void {
-    this.store.generateMatchPlan(this.match().id, this.playerIds(), this.settings(), this.spp());
+    this.store.generateMatchPlan(this.match().id, this.playerIds(), this.settings(), this.spp(), this.subs());
   }
 }

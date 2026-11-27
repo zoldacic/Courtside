@@ -232,6 +232,9 @@ export const en = {
   'live.planEditHintReady': 'The first shift is the starting lineup. Tap the player going out, then the one coming in.',
   'plan.pickIn': '{name} out — tap who comes in.',
   'plan.pickOut': '{name} in — tap who goes out.',
+  'plan.subsPerShift': 'Changes per shift',
+  'plan.subsLine': '{n} in / {n} out at each change',
+  'plan.uneven': 'Minutes can’t be shared evenly with so few changes — raise changes per shift or shifts per period.',
 } as const;
 
 export type TranslationKey = keyof typeof en;

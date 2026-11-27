@@ -1,4 +1,4 @@
-import { badShifts, defaultShiftsPerPeriod, generatePlan, planFits, plannedMinutes, shiftCount, swapInShift, toggleCell } from './rotation';
+import { badShifts, defaultShiftsPerPeriod, generatePlan, planFits, planSpread, plannedMinutes, shiftCount, swapInShift, toggleCell } from './rotation';
 
 const ids = (n: number) => Array.from({ length: n }, (_, i) => `p${i + 1}`);
 const shape = (o: Partial<{ periods: number; periodMinutes: number; onCourt: number; shiftsPerPeriod: number }> = {}) =>
@@ -109,5 +109,47 @@ describe('swapInShift', () => {
     expect(swapInShift(plan, 1, 'g', 'b', order)).toBe(plan); // g isn't on court
     expect(swapInShift(plan, 1, 'a', 'b', order)).toBe(plan); // b already on
     expect(swapInShift(plan, 9, 'a', 'g', order)).toBe(plan);
+  });
+});
+
+describe('fixed number of changes per shift', () => {
+  const shapeK = (k: number, spp = 2) => ({ periods: 4, periodMinutes: 8, onCourt: 5, shiftsPerPeriod: spp, subsPerShift: k });
+  const changes = (plan: { shifts: string[][] }) =>
+    plan.shifts.slice(1).map((s, i) => s.filter(id => !plan.shifts[i].includes(id)).length);
+
+  it('changes exactly 2 in / 2 out at every change by default setting', () => {
+    for (const n of [7, 8, 9, 10, 11, 12]) {
+      const plan = generatePlan({ playerIds: ids(n), shape: shapeK(2) });
+      expect(new Set(changes(plan))).toEqual(new Set([2]));
+      expect(badShifts(plan, 5)).toEqual([]);
+      expect(plan.subsPerShift).toBe(2);
+    }
+  });
+
+  it('keeps minutes even (at most one shift apart) with 2 or 3 changes, 2 or 3 shifts per period', () => {
+    for (const k of [2, 3]) for (const spp of [2, 3]) for (const n of [6, 7, 8, 9, 10, 11, 12]) {
+      const plan = generatePlan({ playerIds: ids(n), shape: shapeK(k, spp) });
+      expect(planSpread(plan, ids(n))).toBeLessThanOrEqual(1);
+    }
+  });
+
+  it('gives exactly equal minutes when possible (8 or 10 players, 2 changes)', () => {
+    expect(planSpread(generatePlan({ playerIds: ids(8), shape: shapeK(2) }), ids(8))).toBe(0);
+    expect(planSpread(generatePlan({ playerIds: ids(10), shape: shapeK(2) }), ids(10))).toBe(0);
+  });
+
+  it('changes fewer when the bench is smaller than the setting', () => {
+    const plan = generatePlan({ playerIds: ids(6), shape: shapeK(2) });
+    expect(new Set(changes(plan))).toEqual(new Set([1]));
+  });
+
+  it('flags plans that cannot be even (1 change, 12 players)', () => {
+    expect(planSpread(generatePlan({ playerIds: ids(12), shape: shapeK(1) }), ids(12))).toBeGreaterThan(1);
+  });
+
+  it('a plan made with another number of changes no longer fits that setting', () => {
+    const plan = generatePlan({ playerIds: ids(8), shape: shapeK(2) });
+    expect(planFits(plan, ids(8), shapeK(2))).toBe(true);
+    expect(planFits(plan, ids(8), shapeK(3))).toBe(false);
   });
 });

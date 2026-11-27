@@ -4,7 +4,7 @@
  * and so a game survives the app being closed: on reopen, `tick(game, Date.now())` catches up.
  */
 import { Game, GamePlan, GameSettings, Player, PlayerClock, PlayerSeasonStats, SubSuggestion } from './models';
-import { defaultShiftsPerPeriod, generatePlan, shiftCount, swapInShift, toggleCell } from './rotation';
+import { DEFAULT_SUBS_PER_SHIFT, defaultShiftsPerPeriod, generatePlan, shiftCount, swapInShift, toggleCell } from './rotation';
 
 export const MINUTE = 60_000;
 
@@ -382,7 +382,10 @@ export function replanRest(game: Game): Game {
   const order = [...game.available].sort((a, b) => (playedShifts[a] ?? 0) - (playedShifts[b] ?? 0));
   const next = generatePlan({
     playerIds: order,
-    shape: { periods: game.settings.periods, periodMinutes: game.settings.periodMinutes, onCourt: game.settings.onCourt, shiftsPerPeriod: plan.shiftsPerPeriod },
+    shape: {
+      periods: game.settings.periods, periodMinutes: game.settings.periodMinutes, onCourt: game.settings.onCourt,
+      shiftsPerPeriod: plan.shiftsPerPeriod, subsPerShift: plan.subsPerShift,
+    },
     fromShift: from,
     keep,
     // Shifts before `from` are already counted in the minutes played.
@@ -401,12 +404,16 @@ export function toggleGamePlanCell(game: Game, shift: number, id: string): Game 
 }
 
 /** No plan yet? Make one for the rest of the game, starting from who is on court now. */
-export function createPlanMidGame(game: Game, shiftsPerPeriod = defaultShiftsPerPeriod(game.settings.periodMinutes, game.settings.subEveryMinutes)): Game {
+export function createPlanMidGame(
+  game: Game,
+  shiftsPerPeriod = defaultShiftsPerPeriod(game.settings.periodMinutes, game.settings.subEveryMinutes),
+  subsPerShift = DEFAULT_SUBS_PER_SHIFT,
+): Game {
   if (game.plan) return game;
   const total = shiftCount({ periods: game.settings.periods, shiftsPerPeriod });
   const shiftMs = (game.settings.periodMinutes * MINUTE) / shiftsPerPeriod;
   // Shifts already played are left empty — the minutes actually played are what count.
-  const blank: Game = { ...game, plan: { shiftMs, shiftsPerPeriod, shifts: Array.from({ length: total }, () => []) } };
+  const blank: Game = { ...game, plan: { shiftMs, shiftsPerPeriod, subsPerShift, shifts: Array.from({ length: total }, () => []) } };
   return replanRest(blank);
 }
 

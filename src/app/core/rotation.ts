@@ -9,6 +9,8 @@
  */
 export interface RotationPlan {
   shiftsPerPeriod: number;
+  /** Players changed at each shift change (e.g. 2 in / 2 out). Missing/0 = free (as many as fairness wants). */
+  subsPerShift?: number;
   /** shifts[i] = ids on court during shift i, in game order (periods × shiftsPerPeriod entries). */
   shifts: string[][];
 }
@@ -18,7 +20,12 @@ export interface PlanShape {
   periodMinutes: number;
   onCourt: number;
   shiftsPerPeriod: number;
+  /** Players changed at each shift change. Missing/0 = free. */
+  subsPerShift?: number;
 }
+
+/** Default number of players changed at each shift change. */
+export const DEFAULT_SUBS_PER_SHIFT = 2;
 
 export function shiftCount(shape: Pick<PlanShape, 'periods' | 'shiftsPerPeriod'>): number {
   return Math.max(1, shape.periods) * Math.max(1, shape.shiftsPerPeriod);
@@ -74,13 +81,19 @@ export function generatePlan(args: {
     }
   }
 
+  const subs = Math.max(0, Math.round(shape.subsPerShift ?? 0));
+  // Who should play next: fewest shifts so far, then longest on the bench, then priority.
+  const needsTime = (a: string, b: string) =>
+    count.get(a)! - count.get(b)! || streak.get(a)! - streak.get(b)! || prio.get(a)! - prio.get(b)!;
+
   for (let i = from; i < total; i++) {
-    const pick = [...playerIds]
-      .sort((a, b) =>
-        count.get(a)! - count.get(b)! || // fewest shifts so far
-        streak.get(a)! - streak.get(b)! || // longest on the bench first, longest on court last
-        prio.get(a)! - prio.get(b)!)
-      .slice(0, onCourt);
+    const prev = i > 0 ? shifts[i - 1] : [];
+    let pick: string[];
+    if (subs > 0 && prev.length > 0) {
+      pick = bestFixedChange(prev, playerIds, onCourt, subs, total - i, count, streak, prio);
+    } else {
+      pick = [...playerIds].sort(needsTime).slice(0, onCourt);
+    }
     // Keep the court in priority order so the grid and the live view read consistently.
     pick.sort((a, b) => prio.get(a)! - prio.get(b)!);
     shifts.push(pick);
@@ -91,7 +104,9 @@ export function generatePlan(args: {
       if (on) count.set(id, count.get(id)! + 1);
     }
   }
-  return { shiftsPerPeriod: shape.shiftsPerPeriod, shifts };
+  return subs > 0
+    ? { shiftsPerPeriod: shape.shiftsPerPeriod, subsPerShift: subs, shifts }
+    : { shiftsPerPeriod: shape.shiftsPerPeriod, shifts };
 }
 
 /** Planned court minutes per player. */
@@ -100,6 +115,15 @@ export function plannedMinutes(plan: RotationPlan, periodMinutes: number): Map<s
   const out = new Map<string, number>();
   for (const shift of plan.shifts) for (const id of shift) out.set(id, (out.get(id) ?? 0) + per);
   return out;
+}
+
+/** Difference in planned shifts between the player with most and least time. */
+export function planSpread(plan: RotationPlan, playerIds: string[]): number {
+  if (!playerIds.length) return 0;
+  const c = new Map(playerIds.map(id => [id, 0]));
+  for (const s of plan.shifts) for (const id of s) if (c.has(id)) c.set(id, c.get(id)! + 1);
+  const vals = [...c.values()];
+  return Math.max(...vals) - Math.min(...vals);
 }
 
 /** Shifts whose head-count doesn't match the number of players on court. */
@@ -129,7 +153,95 @@ export function swapInShift(plan: RotationPlan, shift: number, outId: string, in
 /** Does the plan cover exactly these players (everyone gets time, nobody missing) and this game shape? */
 export function planFits(plan: RotationPlan | undefined, playerIds: string[], shape: PlanShape): boolean {
   if (!plan || plan.shiftsPerPeriod !== shape.shiftsPerPeriod || plan.shifts.length !== shiftCount(shape)) return false;
+  if (shape.subsPerShift !== undefined && (plan.subsPerShift ?? 0) !== shape.subsPerShift) return false;
   const ids = new Set(playerIds);
   const used = new Set(plan.shifts.flat());
   return [...used].every(id => ids.has(id)) && playerIds.every(id => used.has(id));
+}
+
+// ---------- fixed number of changes per shift ----------
+
+type Counts = Map<string, number>;
+
+function combos<T>(items: T[], k: number): T[][] {
+  if (k <= 0) return [[]];
+  if (items.length < k) return [];
+  const out: T[][] = [];
+  const rec = (start: number, acc: T[]) => {
+    if (acc.length === k) { out.push([...acc]); return; }
+    for (let i = start; i <= items.length - (k - acc.length); i++) { acc.push(items[i]); rec(i + 1, acc); acc.pop(); }
+  };
+  rec(0, []);
+  return out;
+}
+
+/** The simple rule: the k who played most go off, the k who need time most come on. */
+function greedyChange(prev: string[], playerIds: string[], onCourt: number, subs: number,
+  count: Counts, streak: Counts, prio: Map<string, number>): string[] {
+  const needsTime = (a: string, b: string) =>
+    count.get(a)! - count.get(b)! || streak.get(a)! - streak.get(b)! || prio.get(a)! - prio.get(b)!;
+  const stay = prev.filter(id => prio.has(id));
+  const bench = playerIds.filter(id => !stay.includes(id)).sort(needsTime);
+  const k = Math.min(subs, stay.length, bench.length);
+  const out = [...stay].sort((a, b) => needsTime(b, a)).slice(0, k);
+  const keepers = stay.filter(id => !out.includes(id));
+  const pick = [...keepers, ...bench.slice(0, Math.max(0, onCourt - keepers.length))];
+  for (const id of out) if (pick.length < onCourt && !pick.includes(id)) pick.push(id);
+  return pick.slice(0, onCourt);
+}
+
+function step(pick: string[], playerIds: string[], count: Counts, streak: Counts): void {
+  for (const id of playerIds) {
+    const on = pick.includes(id);
+    const s = streak.get(id)!;
+    streak.set(id, on ? (s > 0 ? s + 1 : 1) : (s < 0 ? s - 1 : -1));
+    if (on) count.set(id, count.get(id)! + 1);
+  }
+}
+
+/** How even a finished plan is: spread first, then how far players are from the average. */
+function unevenness(count: Counts, playerIds: string[]): number {
+  const vals = playerIds.map(id => count.get(id)!);
+  const avg = vals.reduce((a, b) => a + b, 0) / vals.length;
+  return (Math.max(...vals) - Math.min(...vals)) * 1000 + vals.reduce((a, v) => a + (v - avg) ** 2, 0);
+}
+
+/**
+ * Exactly `subs` players change (fewer only when the bench is too small). Every possible
+ * out/in pair is tried and the rest of the game played out with the simple rule; the change
+ * that ends most evenly wins (ties keep the simple rule's choice).
+ */
+function bestFixedChange(prev: string[], playerIds: string[], onCourt: number, subs: number, remaining: number,
+  count: Counts, streak: Counts, prio: Map<string, number>): string[] {
+  const greedy = greedyChange(prev, playerIds, onCourt, subs, count, streak, prio);
+  const stay = prev.filter(id => prio.has(id));
+  const bench = playerIds.filter(id => !stay.includes(id));
+  const k = Math.min(subs, stay.length, bench.length);
+  const need = Math.max(0, onCourt - (stay.length - k));
+  if (need > bench.length || stay.length > onCourt) return greedy;
+
+  const score = (pick: string[]) => {
+    const c = new Map(count);
+    const st = new Map(streak);
+    step(pick, playerIds, c, st);
+    let cur = pick;
+    for (let r = 1; r < remaining; r++) {
+      cur = greedyChange(cur, playerIds, onCourt, subs, c, st, prio);
+      step(cur, playerIds, c, st);
+    }
+    // Small tie-breaker against long waits on the bench.
+    return unevenness(c, playerIds) + Math.max(0, ...playerIds.map(id => -st.get(id)!)) * 0.001;
+  };
+
+  let best = greedy;
+  let bestScore = score(greedy);
+  for (const out of combos(stay, k)) {
+    const keepers = stay.filter(id => !out.includes(id));
+    for (const inn of combos(bench, need)) {
+      const pick = [...keepers, ...inn];
+      const sc = score(pick);
+      if (sc < bestScore - 1e-9) { best = pick; bestScore = sc; }
+    }
+  }
+  return best;
 }
