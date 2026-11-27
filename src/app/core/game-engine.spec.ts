@@ -1,5 +1,5 @@
 import {
-  MINUTE, addPlayer, createPlanMidGame, followManualChange, isPlannedSwap, lockAndReplan, sendOut, swapGamePlan, switchNow, unlockGameShift, replanRest as replanRestFn, currentShift, toggleGamePlanCell, nextPlannedChange, planIsStale, plannedCourt, replanRest, averagePlayedMs, bench, createGame, finishGame, formatClock, isSubDue,
+  MINUTE, addPlayer, createPlanMidGame, hasPeriodMinutes, minutesByPeriod, followManualChange, isPlannedSwap, lockAndReplan, sendOut, swapGamePlan, switchNow, unlockGameShift, replanRest as replanRestFn, currentShift, toggleGamePlanCell, nextPlannedChange, planIsStale, plannedCourt, replanRest, averagePlayedMs, bench, createGame, finishGame, formatClock, isSubDue,
   markAvailable, markUnavailable, pauseClock, periodRemainingMs, seasonStats, sendIn, startClock,
   substitute, suggestStarters, suggestSubs, tick, totalElapsedMs, undoLastSub,
 } from './game-engine';
@@ -456,6 +456,29 @@ describe('manual swaps during play update the plan', () => {
   it('does nothing before tip-off (the lineup already syncs with the plan)', () => {
     const g = make();
     expect(followManualChange(g)).toBe(g);
+  });
+});
+
+describe('minutes per period', () => {
+  it('records court time in the period it was played', () => {
+    let g = startClock(newGame(), 0);
+    g = tick(g, 4 * MINUTE);
+    g = substitute(g, 'a', 'f');
+    g = tick(g, 12 * MINUTE); // period 1 ends at 10:00
+    g = startClock(g, 12 * MINUTE); // period 2
+    g = tick(g, 15 * MINUTE);
+    expect(minutesByPeriod(g, 'a')).toEqual([4 * MINUTE, 0]);
+    expect(minutesByPeriod(g, 'f')).toEqual([6 * MINUTE, 3 * MINUTE]);
+    expect(minutesByPeriod(g, 'b')).toEqual([10 * MINUTE, 3 * MINUTE]);
+    expect(minutesByPeriod(g, 'g')).toEqual([0, 0]);
+    expect(hasPeriodMinutes(g)).toBe(true);
+  });
+
+  it('knows when an older game has only totals', () => {
+    const g = startClock(newGame(), 0);
+    const old = { ...g, clocks: { ...g.clocks, a: { playedMs: 5 * MINUTE, benchMs: 0, stintMs: 0 } } };
+    expect(minutesByPeriod(old, 'a')).toBeNull();
+    expect(hasPeriodMinutes(old)).toBe(false);
   });
 });
 

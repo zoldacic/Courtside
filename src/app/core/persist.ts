@@ -15,8 +15,9 @@ import { Car, Game, GamePlan, GameSettings, GameStatus, Helper, Match, Player, P
 
 /** 3: members got plays/coach roles; matches got coachIds and noRideIds. 4: rotation plans on matches and games.
  *  5: plans remember how many players change per shift (subsPerShift). 6: plans remember locked shifts.
- *  7: game plans can have their own shift start times ("Byt nu"). */
-export const SCHEMA_VERSION = 7;
+ *  7: game plans can have their own shift start times ("Byt nu").
+ *  8: player clocks record court time per period (periodMs). */
+export const SCHEMA_VERSION = 8;
 
 export const KEYS = {
   roster: 'cs.roster',
@@ -140,7 +141,11 @@ export function normalizeSettings(v: unknown): GameSettings {
 
 function normalizeClock(v: unknown): PlayerClock {
   const o = isObj(v) ? v : {};
-  return { playedMs: num(o['playedMs']), benchMs: num(o['benchMs']), stintMs: num(o['stintMs']) };
+  const c: PlayerClock = { playedMs: num(o['playedMs']), benchMs: num(o['benchMs']), stintMs: num(o['stintMs']) };
+  // Per-period minutes exist from schema 8; older games simply don't have them.
+  const pm = o['periodMs'];
+  if (Array.isArray(pm) && pm.length <= 8 && pm.every(x => typeof x === 'number' && Number.isFinite(x) && x >= 0)) c.periodMs = pm as number[];
+  return c;
 }
 
 function normalizeSub(v: unknown): SubEvent | null {

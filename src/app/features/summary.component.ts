@@ -3,6 +3,7 @@ import { CourtStore } from '../core/court.store';
 import { I18nService } from '../core/i18n/i18n.service';
 import * as E from '../core/game-engine';
 import { Game } from '../core/models';
+import { shortNames } from '../core/names';
 import { DialogService } from '../core/dialog.service';
 
 @Component({
@@ -38,6 +39,36 @@ import { DialogService } from '../core/dialog.service';
         }
       </ul>
 
+      <h2>{{ i18n.t('summary.byPeriod') }}</h2>
+      @if (perPeriod()) {
+        <div class="period-scroll">
+          <table class="period-table">
+            <thead>
+              <tr>
+                <th scope="col" class="pt-name">{{ i18n.t('summary.player') }}</th>
+                @for (n of periodNumbers(); track n) {
+                  <th scope="col">{{ i18n.t('plan.period', { n }) }}</th>
+                }
+                <th scope="col" class="pt-total">{{ i18n.t('history.total') }}</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (r of rows(); track r.id) {
+                <tr>
+                  <th scope="row" class="pt-name"><span class="jersey sm">{{ r.number || '–' }}</span>{{ short(r.id) }}</th>
+                  @for (ms of r.periods ?? []; track $index) {
+                    <td [class.zero]="ms < 1000">{{ ms < 1000 ? '–' : fmt(ms) }}</td>
+                  }
+                  <td class="pt-total">{{ r.playedMs > 0 ? fmt(r.playedMs) : '–' }}</td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      } @else {
+        <p class="muted small-text">{{ i18n.t('summary.noPeriods') }}</p>
+      }
+
       <div class="actions">
         <button class="primary block" type="button" (click)="share()">{{ i18n.t('summary.share') }}</button>
         @if (copied()) {
@@ -68,10 +99,25 @@ export class SummaryComponent {
     return g.players
       .map(p => {
         const playedMs = g.clocks[p.id]?.playedMs ?? 0;
-        return { ...p, playedMs, started: g.starters.includes(p.id), bar: (playedMs / max) * 100 };
+        const periods = E.minutesByPeriod(g, p.id)?.slice(0, Math.max(1, Math.min(g.settings.periods, g.period + 1))) ?? null;
+        return { ...p, playedMs, started: g.starters.includes(p.id), bar: (playedMs / max) * 100, periods };
       })
       .sort((a, b) => b.playedMs - a.playedMs || a.name.localeCompare(b.name));
   });
+
+  /** Minutes per period are only shown for games that recorded them. */
+  readonly perPeriod = computed(() => E.hasPeriodMinutes(this.game()));
+  /** Periods actually played (a game ended early doesn't show the ones never reached). */
+  private readonly playedPeriods = computed(() => {
+    const g = this.game();
+    return Math.max(1, Math.min(g.settings.periods, g.period + 1));
+  });
+  readonly periodNumbers = computed(() => Array.from({ length: this.playedPeriods() }, (_, i) => i + 1));
+  private readonly names = computed(() => shortNames(this.game().players));
+
+  short(id: string): string {
+    return this.names().get(id) ?? '?';
+  }
 
   readonly average = computed(() => {
     const r = this.rows();
@@ -84,7 +130,11 @@ export class SummaryComponent {
     const lines = [this.i18n.t('summary.shareTitle', { vs, date: this.i18n.date(g.createdAt) }), ''];
     for (const r of this.rows()) {
       const who = r.number ? `#${r.number} ${r.name}` : r.name;
-      lines.push(`${who}: ${r.playedMs > 0 ? E.formatClock(r.playedMs) : this.i18n.t('summary.didNotPlay')}`);
+      const total = r.playedMs > 0 ? E.formatClock(r.playedMs) : this.i18n.t('summary.didNotPlay');
+      const per = this.perPeriod() && r.playedMs > 0 && r.periods
+        ? ` (${r.periods.map((ms, i) => `${this.i18n.t('plan.period', { n: i + 1 })} ${ms < 1000 ? '–' : E.formatClock(ms)}`).join(' · ')})`
+        : '';
+      lines.push(`${who}: ${total}${per}`);
     }
     return lines.join('\n');
   }

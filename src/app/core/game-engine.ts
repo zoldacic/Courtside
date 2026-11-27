@@ -73,9 +73,14 @@ export function tick(game: Game, now: number): Game {
   const clocks = { ...game.clocks };
   for (const id of game.available) {
     const c = clocks[id] ?? emptyClock();
-    clocks[id] = game.onCourt.includes(id)
-      ? { ...c, playedMs: c.playedMs + d, stintMs: c.stintMs + d }
-      : { ...c, benchMs: c.benchMs + d, stintMs: c.stintMs + d };
+    if (game.onCourt.includes(id)) {
+      const periodMs = [...(c.periodMs ?? [])];
+      while (periodMs.length <= game.period) periodMs.push(0);
+      periodMs[game.period] += d;
+      clocks[id] = { ...c, playedMs: c.playedMs + d, stintMs: c.stintMs + d, periodMs };
+    } else {
+      clocks[id] = { ...c, benchMs: c.benchMs + d, stintMs: c.stintMs + d };
+    }
   }
   const periodElapsedMs = game.periodElapsedMs + d;
   const ended = periodElapsedMs >= periodMs(game);
@@ -557,4 +562,17 @@ function liveStreaks(game: Game, leftMs: number, unit: number): Record<string, n
     out[id] = (game.onCourt.includes(id) ? 1 : -1) * Math.max(ms / unit, 0.001);
   }
   return out;
+}
+
+/** Court time per period for a player, or null for games recorded before per-period tracking. */
+export function minutesByPeriod(game: Game, id: string): number[] | null {
+  const c = game.clocks[id];
+  if (!c) return null;
+  if (!c.periodMs) return c.playedMs > 0 ? null : Array.from({ length: game.settings.periods }, () => 0);
+  return Array.from({ length: game.settings.periods }, (_, i) => c.periodMs![i] ?? 0);
+}
+
+/** True when the game recorded minutes per period (any player with court time has them). */
+export function hasPeriodMinutes(game: Game): boolean {
+  return game.players.every(p => minutesByPeriod(game, p.id) !== null);
 }

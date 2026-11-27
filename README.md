@@ -44,7 +44,7 @@ published by `.github/workflows/pages.yml`. On Android: open it in Chrome → *A
   aren't suggested), bring them back, or add a late arrival.
 - **Safe to close** — state is saved on every change and the clock catches up from wall-clock time,
   so a reload, a phone call or the app being killed doesn't lose minutes.
-- **Summary** — minutes per player, who started, share text for parents (Android share sheet or clipboard).
+- **Summary** — minutes per player (total and per period), who started, share text for parents (Android share sheet or clipboard).
 - **Season** — games, average and total minutes, starts per player. JSON backup export/import.
 - Screen kept awake during a game (Wake Lock API where supported), light/dark theme.
 

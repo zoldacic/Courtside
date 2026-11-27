@@ -242,6 +242,8 @@ export const en = {
   'plan.redoRest': 'Redo unlocked',
   'live.switchNow': 'Switch now',
   'live.planFollowed': 'Rotation plan updated after the swap',
+  'summary.byPeriod': 'Minutes per period',
+  'summary.noPeriods': 'This game was played before minutes per period were recorded — only totals are available.',
 } as const;
 
 export type TranslationKey = keyof typeof en;

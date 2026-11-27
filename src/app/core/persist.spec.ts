@@ -118,6 +118,10 @@ describe('normalizers', () => {
     expect(running.lastTick).toBe(5000);
     expect(running.available).toEqual(['a']);
     expect(running.clocks['a']).toEqual({ playedMs: 0, benchMs: 0, stintMs: 0 });
+    const withPeriods = normalizeGame({ ...base, clocks: { a: { playedMs: 9, benchMs: 0, stintMs: 0, periodMs: [4, 5] } } })!;
+    expect(withPeriods.clocks['a'].periodMs).toEqual([4, 5]);
+    const broken = normalizeGame({ ...base, clocks: { a: { playedMs: 9, benchMs: 0, stintMs: 0, periodMs: [4, 'x'] } } })!;
+    expect(broken.clocks['a'].periodMs).toBeUndefined();
     expect(normalizeGame({ ...base, status: 'running' })!.status).toBe('paused');
     expect(normalizeGame({ ...base, status: 'weird' })!.status).toBe('paused');
   });

@@ -244,4 +244,6 @@ export const sv: Record<TranslationKey, string> = {
   'plan.redoRest': 'Gör om olåsta',
   'live.switchNow': 'Byt nu',
   'live.planFollowed': 'Bytesschemat uppdaterat efter bytet',
+  'summary.byPeriod': 'Minuter per period',
+  'summary.noPeriods': 'Den här matchen spelades innan minuter per period sparades — bara totalen finns.',
 };

@@ -30,6 +30,8 @@ export interface PlayerClock {
   benchMs: number;
   /** Time in the current stint, on court or on the bench. */
   stintMs: number;
+  /** Court time per period (index = period). Missing in games played before schema 8. */
+  periodMs?: number[];
 }
 
 /**
