@@ -1,6 +1,6 @@
 import { DestroyRef, Injectable, computed, effect, inject, signal } from '@angular/core';
 import * as E from './game-engine';
-import { Car, Game, GameSettings, Helper, Match, Player } from './models';
+import { Car, Game, GameSettings, Helper, Match, MemberRole, Player } from './models';
 import { isoDate } from './match-util';
 import { newId, saveJson } from './storage';
 import { KEYS as K, loadState, normalizeState, requestPersistentStorage } from './persist';
@@ -105,21 +105,40 @@ export class CourtStore {
 
   // ---------- team ----------
 
-  addPlayer(name: string, number: string): void {
+  /** Members who play in games. */
+  readonly players = computed(() => this.roster().filter(p => p.plays));
+  /** Members who coach. */
+  readonly coaches = computed(() => this.roster().filter(p => p.coach));
+
+  addPlayer(name: string, number: string, role: MemberRole = 'player'): void {
     const n = name.trim();
     if (!n) return;
-    this.roster.update(r => [...r, { id: newId(), name: n, number: number.trim() }]);
+    this.roster.update(r => [...r, { id: newId(), name: n, number: number.trim(), ...roleFlags(role) }]);
   }
 
-  updatePlayer(id: string, name: string, number: string): void {
+  updatePlayer(id: string, name: string, number: string, role?: MemberRole): void {
     const n = name.trim();
     if (!n) return;
-    this.roster.update(r => r.map(p => (p.id === id ? { ...p, name: n, number: number.trim() } : p)));
+    const flags = role ? roleFlags(role) : null;
+    this.roster.update(r => r.map(p => (p.id === id ? { ...p, name: n, number: number.trim(), ...(flags ?? {}) } : p)));
+    if (flags) {
+      // Matches not yet played follow the new role: a coach-only member leaves the player list, etc.
+      this.matches.update(ms => ms.map(m => m.gameId ? m : {
+        ...m,
+        playerIds: flags.plays ? m.playerIds : m.playerIds.filter(x => x !== id),
+        coachIds: flags.coach ? m.coachIds : m.coachIds.filter(x => x !== id),
+      }));
+    }
   }
 
   removePlayer(id: string): void {
     this.roster.update(r => r.filter(p => p.id !== id));
-    this.matches.update(ms => ms.map(m => (m.playerIds.includes(id) ? { ...m, playerIds: m.playerIds.filter(x => x !== id) } : m)));
+    this.matches.update(ms => ms.map(m => ({
+      ...m,
+      playerIds: m.playerIds.filter(x => x !== id),
+      coachIds: m.coachIds.filter(x => x !== id),
+      noRideIds: m.noRideIds.filter(x => x !== id),
+    })));
   }
 
   // ---------- matches ----------
@@ -146,7 +165,9 @@ export class CourtStore {
       location: '',
       opponent: '',
       home: true,
-      playerIds: this.roster().map(p => p.id),
+      playerIds: this.players().map(p => p.id),
+      coachIds: this.coaches().map(p => p.id),
+      noRideIds: [],
       kiosk: [],
       table: [],
       cars: [],
@@ -177,7 +198,26 @@ export class CourtStore {
   }
 
   setAllMatchPlayers(matchId: string, all: boolean): void {
-    this.updateMatch(matchId, { playerIds: all ? this.roster().map(p => p.id) : [] });
+    this.updateMatch(matchId, { playerIds: all ? this.players().map(p => p.id) : [] });
+  }
+
+  toggleMatchCoach(matchId: string, coachId: string): void {
+    const m = this.matches().find(x => x.id === matchId);
+    if (!m) return;
+    const set = new Set(m.coachIds);
+    if (set.has(coachId)) set.delete(coachId);
+    else set.add(coachId);
+    this.updateMatch(matchId, { coachIds: this.roster().map(p => p.id).filter(id => set.has(id)) });
+  }
+
+  /** Mark a traveller as making their own way (no seat needed), or as needing a ride again. */
+  toggleOwnWay(matchId: string, personId: string): void {
+    const m = this.matches().find(x => x.id === matchId);
+    if (!m) return;
+    const noRideIds = m.noRideIds.includes(personId)
+      ? m.noRideIds.filter(x => x !== personId)
+      : [...m.noRideIds, personId];
+    this.updateMatch(matchId, { noRideIds });
   }
 
   addHelper(matchId: string, list: HelperList, name: string, note: string): void {
@@ -223,7 +263,8 @@ export class CourtStore {
   // ---------- game lifecycle ----------
 
   newGame(presentIds: string[], settings: GameSettings, opponent: string, matchId?: string): string {
-    const players = this.roster().filter(p => presentIds.includes(p.id));
+    // Only members who play get playing time — a coach-only member never goes on court.
+    const players = this.roster().filter(p => p.plays && presentIds.includes(p.id));
     const starters = E.suggestStarters(players.map(p => p.id), this.history(), settings.onCourt);
     this.settings.set({ ...settings });
     const game = E.createGame({ id: newId(), now: Date.now(), settings, players, starters, opponent });
@@ -381,4 +422,8 @@ function vibrate(pattern: number[]): void {
   } catch {
     /* unsupported */
   }
+}
+
+function roleFlags(role: MemberRole): { plays: boolean; coach: boolean } {
+  return { plays: role !== 'coach', coach: role !== 'player' };
 }

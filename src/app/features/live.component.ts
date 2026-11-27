@@ -192,7 +192,7 @@ export class LiveComponent {
   readonly outPlayers = computed(() => E.unavailable(this.game()).flatMap(id => this.byId().get(id) ?? []));
   readonly lateCandidates = computed(() => {
     const inGame = new Set(this.game().players.map(p => p.id));
-    return this.store.roster().filter(p => !inGame.has(p.id));
+    return this.store.players().filter(p => !inGame.has(p.id));
   });
 
   readonly suggestions = computed(() => E.suggestSubs(this.game()));

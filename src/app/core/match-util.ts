@@ -1,16 +1,31 @@
 import { Match } from './models';
 
+/** Everyone going to the match — players and coaches, each person once. */
+export function travellerIds(m: Match): string[] {
+  return [...new Set([...m.playerIds, ...m.coachIds])];
+}
+
+/** Travellers who need a seat in someone's car. */
+export function riderIds(m: Match): string[] {
+  const own = new Set(m.noRideIds);
+  return travellerIds(m).filter(id => !own.has(id));
+}
+
 export interface CarCheck {
   seats: number;
-  players: number;
-  /** seats − players: negative means players without a seat. */
+  /** People who need a seat. */
+  riders: number;
+  /** People making their own way. */
+  ownWay: number;
+  /** seats − riders: negative means people without a seat. */
   spare: number;
 }
 
 export function carCheck(m: Match): CarCheck {
   const seats = m.cars.reduce((s, c) => s + Math.max(0, c.seats), 0);
-  const players = m.playerIds.length;
-  return { seats, players, spare: seats - players };
+  const travellers = travellerIds(m).length;
+  const riders = riderIds(m).length;
+  return { seats, riders, ownWay: travellers - riders, spare: seats - riders };
 }
 
 /** Local yyyy-mm-dd (not UTC, so a 23:30 game stays on its own day). */
@@ -41,7 +56,7 @@ export function matchIssues(m: Match): MatchIssue[] {
     if (m.kiosk.length === 0) issues.push('noKiosk');
     if (m.table.length === 0) issues.push('noTable');
   } else if (m.cars.length === 0) {
-    issues.push('noCars');
+    if (riderIds(m).length > 0) issues.push('noCars');
   } else if (carCheck(m).spare < 0) {
     issues.push('seatsShort');
   }

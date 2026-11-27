@@ -3,7 +3,7 @@ import { CourtStore } from '../core/court.store';
 import { DialogService } from '../core/dialog.service';
 import { I18nService } from '../core/i18n/i18n.service';
 import { TranslationKey } from '../core/i18n/en';
-import { carCheck } from '../core/match-util';
+import { carCheck, travellerIds } from '../core/match-util';
 import { GameSettings, Match } from '../core/models';
 import { HelperListComponent } from './helper-list.component';
 
@@ -72,23 +72,46 @@ interface Stepper {
         <h2>{{ i18n.t('match.players') }}</h2>
         <span class="count-pill">{{ m.playerIds.length }}</span>
       </div>
-      @if (!store.roster().length) {
+      @if (!store.players().length) {
         <p class="muted">{{ i18n.t('match.noRoster') }}</p>
         <button class="ghost" type="button" (click)="store.tab.set('team')">{{ i18n.t('setup.goTeam') }}</button>
       } @else {
         <div class="row-between">
-          <span class="muted small-text">{{ i18n.t('match.playersCount', { count: m.playerIds.length, total: store.roster().length }) }}</span>
+          <span class="muted small-text">{{ i18n.t('match.playersCount', { count: m.playerIds.length, total: store.players().length }) }}</span>
           <span>
             <button class="ghost small" type="button" (click)="store.setAllMatchPlayers(m.id, true)">{{ i18n.t('match.all') }}</button>
             <button class="ghost small" type="button" (click)="store.setAllMatchPlayers(m.id, false)">{{ i18n.t('match.none') }}</button>
           </span>
         </div>
         <ul class="checklist">
-          @for (p of store.roster(); track p.id) {
+          @for (p of store.players(); track p.id) {
             <li>
               <label [class.checked]="m.playerIds.includes(p.id)">
                 <input type="checkbox" [checked]="m.playerIds.includes(p.id)" (change)="store.toggleMatchPlayer(m.id, p.id)" />
                 <span class="jersey">{{ p.number || '–' }}</span>
+                <span class="name">{{ p.name }}</span>
+              </label>
+            </li>
+          }
+        </ul>
+      }
+    </section>
+
+    <!-- Coaches -->
+    <section class="card">
+      <div class="section-head">
+        <h2>{{ i18n.t('match.coaches') }}</h2>
+        <span class="count-pill" [class.zero]="!m.coachIds.length">{{ m.coachIds.length }}</span>
+      </div>
+      @if (!store.coaches().length) {
+        <p class="muted small-text">{{ i18n.t('match.noCoaches') }}</p>
+      } @else {
+        <ul class="checklist">
+          @for (p of store.coaches(); track p.id) {
+            <li>
+              <label [class.checked]="m.coachIds.includes(p.id)">
+                <input type="checkbox" [checked]="m.coachIds.includes(p.id)" (change)="store.toggleMatchCoach(m.id, p.id)" />
+                <span class="jersey coach-jersey">{{ p.plays && p.number ? p.number : 'T' }}</span>
                 <span class="name">{{ p.name }}</span>
               </label>
             </li>
@@ -113,18 +136,42 @@ interface Stepper {
           <h3>{{ i18n.t('match.cars') }}</h3>
           <span class="count-pill" [class.zero]="!m.cars.length">{{ m.cars.length }}</span>
         </div>
-        <p class="muted small-text">{{ i18n.t('match.carsHint') }}</p>
+        <h4 class="travel-head">{{ i18n.t('match.travel') }}</h4>
+        @if (travellers().length) {
+          <p class="muted small-text">{{ i18n.t('match.travelHint') }}</p>
+          <div class="chips travel">
+            @for (t of travellers(); track t.p.id) {
+              <button class="chip" type="button" [class.own]="t.ownWay" [attr.aria-pressed]="t.ownWay"
+                [attr.aria-label]="i18n.t(t.ownWay ? 'match.removeOwnWay' : 'match.markOwnWay', { name: t.p.name })"
+                (click)="store.toggleOwnWay(m.id, t.p.id)">
+                <span class="chip-name">{{ t.p.name }}</span>
+                @if (t.isCoach) {
+                  <span class="chip-tag">{{ i18n.t('match.coachTag') }}</span>
+                }
+                @if (t.ownWay) {
+                  <span class="chip-tag own-tag">{{ i18n.t('match.ownWay') }}</span>
+                }
+              </button>
+            }
+          </div>
+        } @else {
+          <p class="muted small-text">{{ i18n.t('match.nobodyTravels') }}</p>
+        }
 
         @let cc = cars();
-        <div class="seat-status" [class.short]="cc.spare < 0" [class.ok]="cc.spare >= 0 && m.cars.length > 0" role="status">
+        <div class="seat-status" [class.short]="cc.spare < 0" [class.ok]="cc.spare >= 0 && (m.cars.length > 0 || (cc.riders === 0 && travellers().length > 0))" role="status">
           <div class="seat-dots" aria-hidden="true">
             @for (i of seatDots(); track $index) {
               <span class="seat" [class.seated]="i === 'seated'" [class.unseated]="i === 'unseated'" [class.spare]="i === 'spare'"></span>
             }
           </div>
           <p>{{ carText() }}</p>
+          @if (cc.ownWay > 0) {
+            <p class="own-count">{{ i18n.t('match.ownWayCount', { n: cc.ownWay }) }}</p>
+          }
         </div>
 
+        <p class="muted small-text cars-hint">{{ i18n.t('match.carsHint') }}</p>
         <ul class="cars">
           @for (c of m.cars; track c.id) {
             <li>
@@ -161,7 +208,7 @@ interface Stepper {
         <button class="primary block" type="button" (click)="openSummary(g.id)">{{ i18n.t('match.viewSummary') }}</button>
       } @else if (otherGameRunning()) {
         <p class="warn">{{ i18n.t('match.otherGame') }}</p>
-      } @else if (m.playerIds.length) {
+      } @else if (matchPlayers().length) {
         <p class="muted small-text">{{ i18n.t('match.startHint') }}</p>
         <ul class="checklist compact">
           @for (p of matchPlayers(); track p.id) {
@@ -217,34 +264,46 @@ export class MatchDetailComponent {
 
   readonly match = input.required<Match>();
 
+  /** Called-up members who play — the ones who can get playing time. */
   readonly matchPlayers = computed(() => {
     const ids = new Set(this.match().playerIds);
-    return this.store.roster().filter(p => ids.has(p.id));
+    return this.store.players().filter(p => ids.has(p.id));
+  });
+
+  /** Everyone going (players and coaches, each once), with whether they make their own way. */
+  readonly travellers = computed(() => {
+    const m = this.match();
+    const byId = new Map(this.store.roster().map(p => [p.id, p]));
+    return travellerIds(m).flatMap(id => {
+      const p = byId.get(id);
+      return p ? [{ p, isCoach: m.coachIds.includes(id), ownWay: m.noRideIds.includes(id) }] : [];
+    });
   });
 
   /** Who actually showed up — starts as everyone called up, re-syncs if the call-up changes. */
-  readonly present = linkedSignal(() => this.match().playerIds);
+  readonly present = linkedSignal(() => this.matchPlayers().map(p => p.id));
   readonly settings = signal<GameSettings>({ ...this.store.settings() });
   readonly tooFew = computed(() => this.present().length < this.settings().onCourt);
 
   readonly cars = computed(() => carCheck(this.match()));
 
-  /** One dot per seat or player: seated players, players without a seat, empty seats. */
+  /** One dot per seat or rider: seated riders, riders without a seat, empty seats. */
   readonly seatDots = computed(() => {
-    const { seats, players } = this.cars();
+    const { seats, riders } = this.cars();
     const dots: ('seated' | 'unseated' | 'spare')[] = [];
-    for (let i = 0; i < Math.max(seats, players); i++) {
-      dots.push(i < players ? (i < seats ? 'seated' : 'unseated') : 'spare');
+    for (let i = 0; i < Math.max(seats, riders); i++) {
+      dots.push(i < riders ? (i < seats ? 'seated' : 'unseated') : 'spare');
     }
     return dots;
   });
 
   readonly carText = computed(() => {
-    const { seats, players, spare } = this.cars();
-    if (!this.match().cars.length) return this.i18n.t('match.carNone', { players });
-    if (spare < 0) return this.i18n.t('match.carShort', { seats, players, short: -spare });
-    if (spare === 0) return this.i18n.t('match.carOk', { seats, players });
-    return this.i18n.t('match.carSpare', { seats, players, spare });
+    const { seats, riders, spare } = this.cars();
+    if (riders === 0 && this.travellers().length > 0) return this.i18n.t('match.carAllOwn');
+    if (!this.match().cars.length) return this.i18n.t('match.carNone', { riders });
+    if (spare < 0) return this.i18n.t('match.carShort', { seats, riders, short: -spare });
+    if (spare === 0) return this.i18n.t('match.carOk', { seats, riders });
+    return this.i18n.t('match.carSpare', { seats, riders, spare });
   });
 
   readonly summaryGame = computed(() => {
@@ -293,7 +352,7 @@ export class MatchDetailComponent {
 
   start(): void {
     if (this.tooFew()) return;
-    const ids = this.match().playerIds.filter(id => this.present().includes(id));
+    const ids = this.matchPlayers().map(p => p.id).filter(id => this.present().includes(id));
     this.store.startMatchGame(this.match().id, ids, this.settings());
   }
 

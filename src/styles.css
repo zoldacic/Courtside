@@ -542,3 +542,22 @@ summary { cursor: pointer; color: var(--muted); font-weight: 600; min-height: 40
 .live-dot { width: 12px; height: 12px; border-radius: 50%; background: #ffffff; flex: none; animation: live-pulse 1.4s ease-in-out infinite; }
 @keyframes live-pulse { 50% { opacity: 0.3; } }
 @media (prefers-reduced-motion: reduce) { .live-dot { animation: none; } }
+
+/* ---------- roles / travel ---------- */
+.coach-jersey { background: var(--surface-2); color: var(--muted); }
+.member-form { display: grid; gap: 10px; width: 100%; padding: 6px 0; }
+.member-form.add { margin-top: 16px; padding: 12px; background: var(--surface); border-radius: var(--radius); border: 1px solid var(--border); }
+.member-row { display: flex; gap: 8px; align-items: center; }
+.member-row.end { justify-content: flex-end; }
+.roster li.editing { padding-right: 10px; }
+.segmented.three { grid-template-columns: 1fr 1fr 1fr; }
+.segmented.three button { min-height: 42px; font-size: 0.85rem; padding: 0 4px; }
+.roster .name .badge { margin-left: 6px; }
+.travel-head { margin: 14px 0 2px; font-size: 0.95rem; }
+.chips.travel .chip { display: inline-flex; align-items: center; gap: 6px; border-color: var(--accent); background: var(--accent-soft); }
+.chips.travel .chip.own { border-style: dashed; border-color: var(--border); background: transparent; color: var(--muted); }
+.chips.travel .chip.own .chip-name { text-decoration: line-through; text-decoration-thickness: 1px; }
+.chip-tag { font-size: 0.7rem; font-weight: 800; padding: 1px 6px; border-radius: 999px; background: var(--surface); color: var(--accent); }
+.own-tag { color: var(--muted); }
+.seat-status .own-count { margin-top: 2px; font-weight: 600; color: var(--muted); font-size: 0.85rem; }
+.cars-hint { margin: 12px 0 6px; }

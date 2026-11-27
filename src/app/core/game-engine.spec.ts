@@ -6,7 +6,7 @@ import {
 import { Game, Player } from './models';
 
 const players: Player[] = ['a', 'b', 'c', 'd', 'e', 'f', 'g'].map((id, i) => ({
-  id, name: id.toUpperCase(), number: String(i + 1),
+  id, name: id.toUpperCase(), number: String(i + 1), plays: true, coach: false,
 }));
 
 function newGame(overrides: Partial<Parameters<typeof createGame>[0]> = {}): Game {
@@ -166,7 +166,7 @@ describe('availability', () => {
     let g = markUnavailable(newGame(), 'g');
     g = markAvailable(g, 'g');
     expect(bench(g)).toEqual(['f', 'g']);
-    g = addPlayer(g, { id: 'h', name: 'H', number: '8' });
+    g = addPlayer(g, { id: 'h', name: 'H', number: '8', plays: true, coach: false });
     expect(bench(g)).toEqual(['f', 'g', 'h']);
     expect(g.clocks['h'].playedMs).toBe(0);
   });

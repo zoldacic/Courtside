@@ -29,7 +29,8 @@ describe('loadState', () => {
     seed(V0);
     const s = loadState(localStorage, 1000);
     expect(s.roster.map(p => p.name)).toEqual(['Alva', 'Elias']);
-    expect(s.matches[0]).toEqual(JSON.parse(V0[KEYS.matches])[0]);
+    expect(s.roster.every(p => p.plays && !p.coach)).toBe(true);
+    expect(s.matches[0]).toEqual({ ...JSON.parse(V0[KEYS.matches])[0], coachIds: [], noRideIds: [] });
     expect(s.history[0].clocks['p1'].playedMs).toBe(1920000);
     expect(s.settings).toEqual({ periods: 4, periodMinutes: 6, onCourt: 4, subEveryMinutes: 3 });
     expect(s.game).toBeNull();
@@ -66,12 +67,21 @@ describe('loadState', () => {
     const m = loadState(localStorage).matches[0];
     expect(m).toEqual({
       id: 'm2', date: '2026-12-01', time: '', location: '', opponent: 'Umeå', home: true,
-      playerIds: [], kiosk: [], table: [], cars: [],
+      playerIds: [], coachIds: [], noRideIds: [], kiosk: [], table: [], cars: [],
     });
   });
 });
 
 describe('normalizers', () => {
+  it('reads member roles: coaches, player-coaches, never nobody', () => {
+    const s = normalizeState({ roster: [
+      { id: 'c', name: 'Coach', number: '', plays: false, coach: true },
+      { id: 'b', name: 'Both', number: '8', plays: true, coach: true },
+      { id: 'x', name: 'Odd', number: '', plays: false, coach: false },
+    ] });
+    expect(s.roster.map(p => [p.plays, p.coach])).toEqual([[false, true], [true, true], [true, false]]);
+  });
+
   it('drops records without an id and helpers/cars without a name', () => {
     expect(normalizeMatch({ opponent: 'x' })).toBeNull();
     const m = normalizeMatch({
@@ -96,7 +106,7 @@ describe('normalizers', () => {
 
   it('clamps settings and normalizes imported backups', () => {
     const s = normalizeState({ roster: [{ id: 'p', name: 'A', number: 4 }, 'junk'], settings: { periods: 99, onCourt: 0 } });
-    expect(s.roster).toEqual([{ id: 'p', name: 'A', number: '4' }]);
+    expect(s.roster).toEqual([{ id: 'p', name: 'A', number: '4', plays: true, coach: false }]);
     expect(s.settings).toEqual({ ...DEFAULT_SETTINGS, periods: 8, onCourt: 1 });
   });
 });

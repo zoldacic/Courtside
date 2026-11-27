@@ -4,15 +4,29 @@ import { Match } from './models';
 function match(o: Partial<Match> = {}): Match {
   return {
     id: 'm', date: '2026-12-05', time: '10:00', location: 'Medlefors', opponent: 'Luleå',
-    home: true, playerIds: ['a', 'b', 'c'], kiosk: [], table: [], cars: [], ...o,
+    home: true, playerIds: ['a', 'b', 'c'], coachIds: [], noRideIds: [], kiosk: [], table: [], cars: [], ...o,
   };
 }
 
 describe('carCheck', () => {
   it('compares seats with called-up players', () => {
     const m = match({ home: false, cars: [{ id: '1', driver: 'Anna', seats: 2 }, { id: '2', driver: 'Per', seats: 3 }] });
-    expect(carCheck(m)).toEqual({ seats: 5, players: 3, spare: 2 });
+    expect(carCheck(m)).toEqual({ seats: 5, riders: 3, ownWay: 0, spare: 2 });
     expect(carCheck({ ...m, playerIds: ['a', 'b', 'c', 'd', 'e', 'f'] }).spare).toBe(-1);
+  });
+
+  it('counts coaches, a player-coach once, and skips people making their own way', () => {
+    const m = match({
+      home: false, playerIds: ['a', 'b', 'c', 'pc'], coachIds: ['pc', 'k'], noRideIds: ['b', 'k'],
+      cars: [{ id: '1', driver: 'Anna', seats: 3 }],
+    });
+    // travellers a, b, c, pc, k (5); b and k make their own way → riders a, c, pc
+    expect(carCheck(m)).toEqual({ seats: 3, riders: 3, ownWay: 2, spare: 0 });
+  });
+
+  it('ignores own-way marks for people no longer going', () => {
+    const m = match({ home: false, playerIds: ['a'], noRideIds: ['gone'], cars: [] });
+    expect(carCheck(m)).toEqual({ seats: 0, riders: 1, ownWay: 0, spare: -1 });
   });
 
   it('ignores negative seat counts', () => {
@@ -25,6 +39,10 @@ describe('matchIssues', () => {
     expect(matchIssues(match())).toEqual(['noKiosk', 'noTable']);
     const staffed = match({ kiosk: [{ id: 'k', name: 'Lisa', note: '' }], table: [{ id: 't', name: 'Ola', note: 'Klocka' }] });
     expect(matchIssues(staffed)).toEqual([]);
+  });
+
+  it('needs no cars when everyone makes their own way', () => {
+    expect(matchIssues(match({ home: false, noRideIds: ['a', 'b', 'c'] }))).toEqual([]);
   });
 
   it('flags missing cars or seats for away games, never home duties', () => {

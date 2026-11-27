@@ -13,7 +13,8 @@
 import { DEFAULT_SETTINGS } from './game-engine';
 import { Car, Game, GameSettings, GameStatus, Helper, Match, Player, PlayerClock, SubEvent } from './models';
 
-export const SCHEMA_VERSION = 2;
+/** 3: members got plays/coach roles; matches got coachIds and noRideIds. */
+export const SCHEMA_VERSION = 3;
 
 export const KEYS = {
   roster: 'cs.roster',
@@ -52,7 +53,10 @@ const list = <T>(v: unknown, f: (x: unknown) => T | null): T[] =>
 
 export function normalizePlayer(v: unknown): Player | null {
   if (!isObj(v) || !str(v['id'])) return null;
-  return { id: str(v['id']), name: str(v['name']), number: str(v['number']) };
+  // Before schema 3 every member was a player.
+  const coach = bool(v['coach'], false);
+  const plays = coach ? bool(v['plays'], true) : true;
+  return { id: str(v['id']), name: str(v['name']), number: str(v['number']), plays, coach };
 }
 
 function normalizeHelper(v: unknown): Helper | null {
@@ -75,6 +79,8 @@ export function normalizeMatch(v: unknown): Match | null {
     opponent: str(v['opponent']),
     home: bool(v['home'], true),
     playerIds: strArr(v['playerIds']),
+    coachIds: strArr(v['coachIds']),
+    noRideIds: strArr(v['noRideIds']),
     kiosk: list(v['kiosk'], normalizeHelper),
     table: list(v['table'], normalizeHelper),
     cars: list(v['cars'], normalizeCar),

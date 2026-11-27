@@ -1,8 +1,19 @@
+/** A team member: a player, a coach, or both. */
 export interface Player {
   id: string;
   name: string;
   /** Shirt number as text, so "00" and "" both work. */
   number: string;
+  /** Plays in games (gets playing time). At least one of plays/coach is true. */
+  plays: boolean;
+  /** Coaches the team. */
+  coach: boolean;
+}
+
+export type MemberRole = 'player' | 'coach' | 'both';
+
+export function roleOf(p: Pick<Player, 'plays' | 'coach'>): MemberRole {
+  return p.plays && p.coach ? 'both' : p.coach ? 'coach' : 'player';
 }
 
 export interface GameSettings {
@@ -102,6 +113,10 @@ export interface Match {
   home: boolean;
   /** Players called up for the match, in roster order. */
   playerIds: string[];
+  /** Coaches going to the match, in roster order. */
+  coachIds: string[];
+  /** Travellers (players or coaches) who make their own way and need no seat in a car. */
+  noRideIds: string[];
   /** Home games: kiosk / coffee. */
   kiosk: Helper[];
   /** Home games: score table, clock, shot clock. */

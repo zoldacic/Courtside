@@ -10,7 +10,7 @@ games) and, on game day, tracks fair playing time. Swedish by default, English a
 published by `.github/workflows/pages.yml`. On Android: open it in Chrome → *Add to Home screen*.
 
 ## Features
-- **Spelare (Players)** — everyone in the team, added once (number + name).
+- **Laget (Team)** — everyone in the team, added once (number + name), each marked **Spelare** (player), **Tränare** (coach) or **Spelare & tränare** (both). Only players get playing time.
 - **Matcher (Matches)** — upcoming and played matches. Each card shows date/time, home/away, location,
   number of players and anything still missing (no players, no location, kiosk or score table not
   staffed, no cars / seats missing).
@@ -18,7 +18,7 @@ published by `.github/workflows/pages.yml`. On Android: open it in Chrome → *A
   team. *Home*: two lists of people with optional task — **Kiosk & fika** and **Sekretariat** (score
   sheet, game clock, shot clock). *Away*: **Skjuts** — each driver and how many players their car
   takes, compared with the number of picked players (green when everyone has a seat, red with how
-  many seats are missing).
+  many seats are missing). Coaches going to the match are picked too; anyone getting there on their own can be marked "Åker själv" and needs no seat; a player-coach counts once.
 - **Game day** — from the match page: uncheck no-shows, set periods × minutes, players on court and
   the sub reminder, then start playing-time tracking. Afterwards the match links to its summary.
 - **Fair starting lineup** — suggested from the season: fewest starts first, then fewest average minutes.
