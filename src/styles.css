@@ -561,3 +561,4 @@ summary { cursor: pointer; color: var(--muted); font-weight: 600; min-height: 40
 .own-tag { color: var(--muted); }
 .seat-status .own-count { margin-top: 2px; font-weight: 600; color: var(--muted); font-size: 0.85rem; }
 .cars-hint { margin: 12px 0 6px; }
+.live-text { color: var(--due); font-weight: 800; }

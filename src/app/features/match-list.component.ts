@@ -75,7 +75,9 @@ import { Match } from '../core/models';
               <span>{{ m.location }}</span>
             }
             <span>{{ i18n.t('matches.players', { count: m.playerIds.length }) }}</span>
-            @if (m.gameId) {
+            @if (store.liveGame()?.matchId === m.id) {
+              <span class="live-text">● {{ i18n.t('matches.inProgress') }}</span>
+            } @else if (m.gameId) {
               <span class="ok-text">✓ {{ i18n.t('matches.played') }}</span>
             }
           </span>
