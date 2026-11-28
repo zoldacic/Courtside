@@ -339,6 +339,16 @@ export class CourtStore {
     this.mutate(g => E.switchNow(g));
   }
 
+  /** Add one more change after the last shift (late in a game). */
+  addGameShift(): void {
+    this.mutate(g => E.addShift(g));
+  }
+
+  /** Remove a change added during the game, before it has started. */
+  removeGameShift(): void {
+    this.mutate(g => E.removeLastShift(g));
+  }
+
   /** During a game: re-plan the rest from the minutes actually played. */
   replanGame(): void {
     this.mutate(g => E.replanRest(g));

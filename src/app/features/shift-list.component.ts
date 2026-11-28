@@ -19,7 +19,7 @@ import { shortNames } from '../core/names';
     <ol class="shift-list">
       @for (i of visible(); track i) {
         @let s = shifts()[i];
-        <li class="shift" [class.pbreak]="i > fromIndex() && i % shiftsPerPeriod() === 0" [class.current]="i === currentIndex()"
+        <li class="shift" [class.pbreak]="i > fromIndex() && isBreak(i)" [class.current]="i === currentIndex()"
           [class.locked]="i < lockedCount()">
           <div class="shift-head">
             <strong>{{ label(i) }}</strong>
@@ -110,6 +110,16 @@ export class ShiftListComponent {
   readonly switchNow = output<void>();
   readonly unlock = output<number>();
 
+
+  /** First shift of a new period (by its real start time once the plan has been re-timed). */
+  isBreak(i: number): boolean {
+    const st = this.starts();
+    if (st && st.length === this.shifts().length && i > 0) {
+      const pm = this.periodMinutes() * MINUTE;
+      return Math.floor(st[i] / pm) > Math.floor(st[i - 1] / pm);
+    }
+    return i % this.shiftsPerPeriod() === 0;
+  }
 
   readonly visible = computed(() => this.shifts().map((_, i) => i).filter(i => i >= this.fromIndex()));
 

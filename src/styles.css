@@ -697,3 +697,4 @@ app-rotation-plan { display: block; }
 .playtime-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; margin-bottom: 6px; }
 .playtime .plan-minutes { margin: 0; }
 .pm-chip.on { background: var(--accent); color: var(--accent-text); }
+.plan-extra { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; margin-top: 8px; }

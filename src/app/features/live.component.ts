@@ -121,6 +121,16 @@ const EVEN_MS = 30_000;
             [starts]="g.plan.starts ?? null" [periods]="g.settings.periods"
             (toggle)="store.toggleGamePlanCell($event.shift, $event.id)" />
         }
+        @if (canAddShift() || canRemoveShift()) {
+          <div class="plan-extra">
+            @if (canAddShift()) {
+              <button class="ghost small" type="button" (click)="store.addGameShift()">+ {{ i18n.t('live.addShift') }}</button>
+            }
+            @if (canRemoveShift()) {
+              <button class="link small-text" type="button" (click)="store.removeGameShift()">{{ i18n.t('live.removeShift') }}</button>
+            }
+          </div>
+        }
       </section>
     } @else if (!g.plan) {
       <section class="plan-live none">
@@ -298,6 +308,8 @@ export class LiveComponent {
     this.followedTimer = setTimeout(() => this.showFollowed.set(false), 4000);
   });
   /** "Byt nu" is offered during play when there is a change left to make. */
+  readonly canAddShift = computed(() => E.canAddShift(this.game()));
+  readonly canRemoveShift = computed(() => E.canRemoveLastShift(this.game()));
   readonly switchIdx = computed(() => E.switchTarget(this.game()) ?? -1);
   readonly canSwitchNow = computed(() => {
     const g = this.game();

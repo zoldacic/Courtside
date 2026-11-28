@@ -242,6 +242,8 @@ export const sv: Record<TranslationKey, string> = {
   'plan.unlock': 'Lås upp',
   'plan.shuffle': 'Slumpa start',
   'plan.redoRest': 'Gör om olåsta',
+  'live.addShift': 'Lägg till byte',
+  'live.removeShift': 'Ta bort sista bytet',
   'live.switchNow': 'Byt nu',
   'live.planFollowed': 'Bytesschemat uppdaterat efter bytet',
   'summary.byPeriod': 'Minuter per period',

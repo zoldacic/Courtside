@@ -29,6 +29,8 @@ published by `.github/workflows/pages.yml`. On Android: open it in Chrome → *A
   shift. During the game the plan drives the sub suggestions ("Byte enligt schemat!" at each shift
   change, with In/Out lists and a countdown to the next change), and "Planera om resten" re-plans the
   remaining shifts from the minutes actually played (injury, late arrival, plan not followed).
+  "+ Lägg till byte" (live) adds one more change after the last shift: the time left is shared evenly
+  from now and the new lineup follows the usual rules; "Ta bort sista bytet" removes an added one before it starts.
   "Visa & ändra schema" on the game screen shows the plan from the current shift on and lets the
   coach change it by tapping names; a game started without a plan can get one ("Skapa schema för resten").
 - **Game day** — from the match page: uncheck no-shows, set periods × minutes, players on court and

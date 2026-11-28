@@ -63,9 +63,11 @@ export function generatePlan(args: {
    * less time than those who started it. Missing = worked out from the kept shifts.
    */
   streaks?: Record<string, number>;
+  /** Number of shifts, when the game has more than the shape gives (extra changes added late in a game). */
+  total?: number;
 }): RotationPlan {
   const { playerIds, shape } = args;
-  const total = shiftCount(shape);
+  const total = Math.max(1, args.total ?? shiftCount(shape));
   const from = Math.min(Math.max(0, args.fromShift ?? 0), total);
   const shifts: string[][] = [];
   for (let i = 0; i < from; i++) shifts.push([...(args.keep?.shifts[i] ?? [])]);

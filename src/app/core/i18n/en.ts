@@ -240,6 +240,8 @@ export const en = {
   'plan.unlock': 'Unlock',
   'plan.shuffle': 'Shuffle start',
   'plan.redoRest': 'Redo unlocked',
+  'live.addShift': 'Add a change',
+  'live.removeShift': 'Remove the last change',
   'live.switchNow': 'Switch now',
   'live.planFollowed': 'Rotation plan updated after the swap',
   'summary.byPeriod': 'Minutes per period',

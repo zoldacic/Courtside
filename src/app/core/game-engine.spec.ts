@@ -1,5 +1,5 @@
 import {
-  MINUTE, addPlayer, createPlanMidGame, hasPeriodMinutes, minutesByPeriod, followManualChange, isPlannedSwap, lockAndReplan, sendOut, swapGamePlan, switchNow, unlockGameShift, replanRest as replanRestFn, currentShift, toggleGamePlanCell, nextPlannedChange, planIsStale, plannedCourt, replanRest, averagePlayedMs, bench, createGame, finishGame, formatClock, isSubDue,
+  MINUTE, addShift, canAddShift, canRemoveLastShift, removeLastShift, addPlayer, createPlanMidGame, hasPeriodMinutes, minutesByPeriod, followManualChange, isPlannedSwap, lockAndReplan, sendOut, swapGamePlan, switchNow, unlockGameShift, replanRest as replanRestFn, currentShift, toggleGamePlanCell, nextPlannedChange, planIsStale, plannedCourt, replanRest, averagePlayedMs, bench, createGame, finishGame, formatClock, isSubDue,
   markAvailable, markUnavailable, pauseClock, periodRemainingMs, seasonStats, sendIn, startClock,
   substitute, suggestStarters, suggestSubs, tick, totalElapsedMs, undoLastSub,
 } from './game-engine';
@@ -482,3 +482,59 @@ describe('minutes per period', () => {
   });
 });
 
+
+describe('extra changes late in a game', () => {
+  const plan = { shiftMs: 5 * MINUTE, shiftsPerPeriod: 2, subsPerShift: 2, shifts: [['a', 'b', 'c', 'd', 'e'], ['a', 'b', 'f', 'g', 'e'], ['c', 'd', 'f', 'g', 'e'], ['a', 'b', 'c', 'd', 'f']] };
+  const make = () => createGame({ id: 'g', now: 0, settings: { periods: 2, periodMinutes: 10, onCourt: 5, subEveryMinutes: 4 }, players, starters: [], plan });
+  /** In the last shift (starts 15:00), its change made, at 16:00. */
+  const lastShift = () => {
+    let g = tick(startClock(make(), 0), 10 * MINUTE);
+    g = tick(startClock(g, 10 * MINUTE), 16 * MINUTE);
+    return switchNow(g);
+  };
+
+  it('adds a shift after the last one, splitting the time left from now', () => {
+    const g0 = lastShift();
+    expect(canAddShift(g0)).toBe(true);
+    const g = addShift(g0);
+    expect(g.plan!.shifts.length).toBe(5);
+    expect(g.plan!.starts!.slice(3)).toEqual([16 * MINUTE, 18 * MINUTE]);
+    expect(nextPlannedChange(g)!.atMs).toBe(18 * MINUTE);
+    // The new lineup changes exactly two: longest on court out, longest on the bench in.
+    const [prev, next] = [g.plan!.shifts[3], g.plan!.shifts[4]];
+    expect(next.length).toBe(5);
+    expect(next.filter(id => !prev.includes(id)).length).toBe(2);
+    expect(next.filter(id => !prev.includes(id)).sort()).toEqual(['e', 'g']);
+    // At the new time it is due like any other change; "Byt nu" makes it.
+    const t = tick(g, 18 * MINUTE);
+    expect(isSubDue(t)).toBe(true);
+    expect([...switchNow(t).onCourt].sort()).toEqual([...next].sort());
+  });
+
+  it('can add several, each sharing the time left; re-planning keeps the count', () => {
+    let g = addShift(addShift(lastShift()));
+    expect(g.plan!.shifts.length).toBe(6);
+    expect(g.plan!.starts!.slice(3)).toEqual([16 * MINUTE, 17 * MINUTE + 20_000, 18 * MINUTE + 40_000]);
+    g = replanRest(g);
+    expect(g.plan!.shifts.length).toBe(6);
+    expect(g.plan!.shifts.every(s => s.length === 5)).toBe(true);
+  });
+
+  it('removes an added shift that has not started, but never a planned one', () => {
+    expect(canRemoveLastShift(lastShift())).toBe(false);
+    const g = addShift(lastShift());
+    expect(canRemoveLastShift(g)).toBe(true);
+    const back = removeLastShift(g);
+    expect(back.plan!.shifts.length).toBe(4);
+    expect(currentShift(back)!.nextMs).toBe(20 * MINUTE);
+    expect(canRemoveLastShift(tick(g, 18 * MINUTE))).toBe(false);
+  });
+
+  it('only live, and only with time left', () => {
+    expect(canAddShift(make())).toBe(false);
+    let g = lastShift();
+    g = tick(g, 19 * MINUTE + 50_000);
+    expect(canAddShift(g)).toBe(false);
+    expect(addShift(g)).toBe(g);
+  });
+});

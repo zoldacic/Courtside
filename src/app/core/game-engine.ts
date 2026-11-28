@@ -429,6 +429,7 @@ export function replanRest(game: Game, lockThrough = -1): Game {
       shiftsPerPeriod: plan.shiftsPerPeriod, subsPerShift: plan.subsPerShift,
     },
     fromShift: from,
+    total: plan.shifts.length,
     keep,
     // Shifts before `from` are already counted in the minutes played.
     playedShifts,
@@ -582,4 +583,57 @@ export function switchTarget(game: Game): number | null {
   if (!game.plan || !shift || game.status === 'ready' || game.status === 'finished') return null;
   const target = planSubs(game).length > 0 ? shift.index : shift.index + 1;
   return target < game.plan.shifts.length ? target : null;
+}
+
+/** An added shift must be at least this long. */
+export const MIN_EXTRA_SHIFT_MS = 30_000;
+
+/** Shifts a plan has by its shape; any beyond that were added during the game. */
+export function baseShiftCount(game: Game): number {
+  return game.plan ? shiftCount({ periods: game.settings.periods, shiftsPerPeriod: game.plan.shiftsPerPeriod }) : 0;
+}
+
+/** Can one more change be added after the last shift? (Live only, and with time left to share.) */
+export function canAddShift(game: Game): boolean {
+  const shift = currentShift(game);
+  if (!game.plan || !shift || game.status === 'ready' || game.status === 'finished') return false;
+  const segments = game.plan.shifts.length - shift.index + 1;
+  return (gameEndMs(game) - totalElapsedMs(game)) / segments >= MIN_EXTRA_SHIFT_MS;
+}
+
+/**
+ * Add one more change at the end of the game. The time left is shared evenly from now between the
+ * rest of the current shift, the shifts still to come and the new one. The new shift's lineup is
+ * planned like any other: longest on court goes out, longest on the bench comes in.
+ */
+export function addShift(game: Game): Game {
+  if (!canAddShift(game)) return game;
+  const plan = game.plan!;
+  const shift = currentShift(game)!;
+  const t = totalElapsedMs(game);
+  const end = gameEndMs(game);
+  const last = plan.shifts.length - 1;
+  const starts = [...shiftStarts(game)];
+  const segments = last - shift.index + 2;
+  for (let j = 1; j < segments; j++) starts[shift.index + j] = t + ((end - t) * j) / segments;
+  const shifts = [...plan.shifts, [...plan.shifts[last]]];
+  const grown: Game = { ...game, plan: { ...plan, shifts, starts } };
+  return replanRest(grown, last);
+}
+
+/** Remove the last shift again, if it was added during the game and hasn't started. */
+export function canRemoveLastShift(game: Game): boolean {
+  const shift = currentShift(game);
+  if (!game.plan || !shift || game.status === 'finished') return false;
+  const last = game.plan.shifts.length - 1;
+  return last >= baseShiftCount(game) && last > shift.index;
+}
+
+export function removeLastShift(game: Game): Game {
+  if (!canRemoveLastShift(game)) return game;
+  const plan = game.plan!;
+  const starts = shiftStarts(game).slice(0, -1);
+  const locked = plan.locked !== undefined ? Math.min(plan.locked, plan.shifts.length - 1) : undefined;
+  const { locked: _l, ...rest } = plan;
+  return { ...game, plan: { ...rest, ...(locked ? { locked } : {}), shifts: plan.shifts.slice(0, -1), starts } };
 }
