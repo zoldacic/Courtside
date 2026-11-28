@@ -698,3 +698,15 @@ app-rotation-plan { display: block; }
 .playtime .plan-minutes { margin: 0; }
 .pm-chip.on { background: var(--accent); color: var(--accent-text); }
 .plan-extra { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; margin-top: 8px; }
+
+/* Mini game clock in every live block: time left in the period, tap to pause / resume. */
+.mini-clock { display: inline-flex; align-items: center; gap: 5px; min-height: 36px; padding: 4px 9px; border-radius: 999px;
+  border: 1px solid var(--border); background: var(--surface-2); color: var(--text); font-size: 0.85rem; font-variant-numeric: tabular-nums; flex: none; }
+.mini-clock strong { font-size: 1rem; }
+.mini-clock .mc-period { color: var(--muted); font-weight: 600; }
+.mini-clock .mc-icon { font-size: 0.75rem; }
+.mini-clock.running { background: var(--accent); border-color: var(--accent); color: var(--accent-text); }
+.mini-clock.running .mc-period { color: inherit; opacity: 0.85; }
+.section-head { flex-wrap: wrap; }
+.plan-live-head, .playtime-head { align-items: center; flex-wrap: nowrap; }
+.plan-shift-no { margin: 0; }

@@ -42,6 +42,7 @@ export const en = {
   'setup.startersHint': 'The starting lineup is suggested next — players who started least get first go.',
 
   'live.period': 'Period {n}',
+  'live.periodShort': 'P{n}',
   'live.periodOf': 'Period {n} of {total}',
   'live.vs': 'vs {opponent}',
   'live.status.ready': 'Pick the starting lineup, then tip off',

@@ -1,3 +1,4 @@
+import { NgTemplateOutlet } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, effect, inject, signal } from '@angular/core';
 import { CourtStore } from '../core/court.store';
 import { I18nService } from '../core/i18n/i18n.service';
@@ -24,7 +25,7 @@ const EVEN_MS = 30_000;
 @Component({
   selector: 'app-live',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [ShiftListComponent],
+  imports: [ShiftListComponent, NgTemplateOutlet],
   template: `
     @let g = game();
     <div class="subbar">
@@ -60,7 +61,8 @@ const EVEN_MS = 30_000;
     <section class="playtime" [attr.aria-label]="i18n.t('live.playTime')">
       <div class="playtime-head">
         <strong>{{ i18n.t('live.playTime') }}</strong>
-        <span class="muted small-text">{{ i18n.t('live.playTimeAvg', { time: fmt(avgMs()) }) }}</span>
+        <span class="muted small-text grow">{{ i18n.t('live.playTimeAvg', { time: fmt(avgMs()) }) }}</span>
+        <ng-container [ngTemplateOutlet]="miniClock" />
       </div>
       <div class="plan-minutes">
         @for (t of playTimes(); track t.id) {
@@ -72,11 +74,12 @@ const EVEN_MS = 30_000;
     @if (g.plan) {
       <section class="plan-live" [class.stale]="stale()">
         <div class="plan-live-head">
-          <strong>{{ i18n.t('plan.title') }}</strong>
-          @if (shift(); as sh) {
-            <span class="muted small-text">{{ i18n.t('live.planShift', { n: sh.index + 1, total: sh.count }) }}</span>
-          }
+          <strong class="grow">{{ i18n.t('plan.title') }}</strong>
+          <ng-container [ngTemplateOutlet]="miniClock" />
         </div>
+        @if (shift(); as sh) {
+          <p class="muted small-text plan-shift-no">{{ i18n.t('live.planShift', { n: sh.index + 1, total: sh.count }) }}</p>
+        }
         @if (showFollowed()) {
           <p class="plan-followed" role="status">✓ {{ i18n.t('live.planFollowed') }}</p>
         }
@@ -143,7 +146,8 @@ const EVEN_MS = 30_000;
       <section class="suggest" [class.due]="store.subDue()" role="status">
         <div class="section-head">
           <h2>{{ g.plan ? (store.subDue() ? i18n.t('live.planDue') : i18n.t('live.planSuggested')) : (store.subDue() ? i18n.t('live.subDue') : i18n.t('live.suggested')) }}</h2>
-          <span class="muted small-text">{{ i18n.t('live.subSince', { time: sinceLastSub() }) }}</span>
+          <span class="muted small-text grow">{{ i18n.t('live.subSince', { time: sinceLastSub() }) }}</span>
+          <ng-container [ngTemplateOutlet]="miniClock" />
         </div>
         <ul>
           @for (s of suggestions(); track s.outId) {
@@ -167,6 +171,7 @@ const EVEN_MS = 30_000;
         @if (g.status === 'ready') {
           <button class="ghost small" type="button" (click)="store.suggestStarters()">{{ i18n.t('live.suggestStarters') }}</button>
         }
+        <ng-container [ngTemplateOutlet]="miniClock" />
       </div>
       <p class="hint" [class.active]="!!selection()">{{ hint() }}
         @if (selection()) {
@@ -197,7 +202,7 @@ const EVEN_MS = 30_000;
     </section>
 
     <section class="panel tight">
-      <div class="section-head"><h2>{{ i18n.t('live.bench') }}</h2></div>
+      <div class="section-head"><h2>{{ i18n.t('live.bench') }}</h2><ng-container [ngTemplateOutlet]="miniClock" /></div>
       <div class="cards">
         @for (k of benchCards(); track k.p.id) {
           <div class="pcard-wrap">
@@ -244,6 +249,16 @@ const EVEN_MS = 30_000;
         }
       </details>
     </section>
+
+    <!-- Game clock and pause in every block, so the coach never has to scroll back up. -->
+    <ng-template #miniClock>
+      <button type="button" class="mini-clock" [class.running]="g.status === 'running'" (click)="store.toggleClock()"
+        [attr.aria-label]="clockButtonText() + ' (' + clock() + ')'">
+        <span class="mc-period">{{ i18n.t('live.periodShort', { n: g.period + 1 }) }}</span>
+        <strong>{{ clock() }}</strong>
+        <span class="mc-icon" aria-hidden="true">{{ g.status === 'running' ? '❚❚' : '▶' }}</span>
+      </button>
+    </ng-template>
   `,
 })
 export class LiveComponent {

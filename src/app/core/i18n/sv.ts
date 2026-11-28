@@ -44,6 +44,7 @@ export const sv: Record<TranslationKey, string> = {
   'setup.startersHint': 'Startfemman föreslås i nästa steg — de som startat minst får börja.',
 
   'live.period': 'Period {n}',
+  'live.periodShort': 'P{n}',
   'live.periodOf': 'Period {n} av {total}',
   'live.vs': 'mot {opponent}',
   'live.status.ready': 'Välj startuppställning och starta sedan',
