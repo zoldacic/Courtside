@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, inject, input, output, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, input, output } from '@angular/core';
 import { I18nService } from '../core/i18n/i18n.service';
 import { formatClock, MINUTE } from '../core/game-engine';
 import { Player } from '../core/models';
@@ -8,8 +8,8 @@ import { shortNames } from '../core/names';
  * A rotation plan shown shift by shift — the phone-friendly view. Each shift lists who comes in
  * and goes out, and a chip per player (blue = on court, dashed = bench).
  *
- * Changing a shift is one swap: tap the player going out, then the one coming in (either order).
- * When a shift has the wrong head-count, a single tap adds or removes a player to fix it.
+ * One tap on a player moves them between court and bench in that shift. The head-count shows
+ * x/5 (red when wrong), and a shift can only be locked once it is right.
  * Used on the match page before the game and on the game screen during it.
  */
 @Component({
@@ -43,24 +43,16 @@ import { shortNames } from '../core/names';
             }
           }
           @if (i === switchIndex()) {
-            <button class="primary block switch-now" type="button" (click)="picked.set(null); switchNow.emit()">
+            <button class="primary block switch-now" type="button" (click)="switchNow.emit()">
               {{ i18n.t('live.switchNow') }}
             </button>
           }
-          @if (picked(); as pk) {
-            @if (pk.shift === i) {
-              <p class="pick-hint" role="status">
-                {{ i18n.t(s.includes(pk.id) ? 'plan.pickIn' : 'plan.pickOut', { name: short(pk.id) }) }}
-                <button class="link small-text" type="button" (click)="picked.set(null)">{{ i18n.t('live.cancelSelect') }}</button>
-              </p>
-            }
-          }
           <div class="shift-chips">
             @for (p of players(); track p.id) {
-              <button type="button" class="pchip" [class.on]="s.includes(p.id)" [class.picked]="isPicked(i, p.id)"
+              <button type="button" class="pchip" [class.on]="s.includes(p.id)"
                 [attr.aria-pressed]="s.includes(p.id)"
                 [attr.aria-label]="i18n.t('plan.cell', { name: p.name, n: i + 1 })"
-                (click)="tap(i, p.id)">
+                (click)="toggle.emit({ shift: i, id: p.id })">
                 @if (p.number) {
                   <span class="pchip-no">{{ p.number }}</span>
                 }
@@ -72,10 +64,10 @@ import { shortNames } from '../core/names';
             <div class="shift-lock">
               @if (i < lockedCount()) {
                 @if (canUnlock()) {
-                  <button class="link small-text" type="button" (click)="picked.set(null); unlock.emit(i)">{{ i18n.t('plan.unlock') }}</button>
+                  <button class="link small-text" type="button" (click)="unlock.emit(i)">{{ i18n.t('plan.unlock') }}</button>
                 }
               } @else if (i < shifts().length - 1) {
-                <button class="ghost small" type="button" [disabled]="s.length !== onCourt()" (click)="picked.set(null); lock.emit(i)">
+                <button class="ghost small" type="button" [disabled]="s.length !== onCourt()" (click)="lock.emit(i)">
                   🔒 {{ i18n.t('plan.lockRest') }}
                 </button>
               }
@@ -104,7 +96,7 @@ export class ShiftListComponent {
   /** Number of periods (to label the last shift's end when using `starts`). */
   readonly periods = input(0);
 
-  /** Add or remove one player (used to fix a shift's head-count). */
+  /** Move one player between court and bench in a shift. */
   readonly toggle = output<{ shift: number; id: string }>();
   /**
    * Locking: shifts before `lockedCount` are locked (marked, still editable). -1 hides the lock
@@ -118,45 +110,6 @@ export class ShiftListComponent {
   readonly switchNow = output<void>();
   readonly unlock = output<number>();
 
-  /** One player off, another on, in the same shift. */
-  readonly swap = output<{ shift: number; outId: string; inId: string }>();
-
-  /** First tap of a swap. */
-  readonly picked = signal<{ shift: number; id: string } | null>(null);
-
-  isPicked(shift: number, id: string): boolean {
-    const p = this.picked();
-    return !!p && p.shift === shift && p.id === id;
-  }
-
-  tap(shift: number, id: string): void {
-    const s = this.shifts()[shift] ?? [];
-    const on = s.includes(id);
-    const pick = this.picked();
-    if (pick && pick.shift === shift) {
-      if (pick.id === id) {
-        this.picked.set(null);
-        return;
-      }
-      const pickOn = s.includes(pick.id);
-      if (pickOn !== on) {
-        // One on court, one on the bench: swap them.
-        this.swap.emit({ shift, outId: pickOn ? pick.id : id, inId: pickOn ? id : pick.id });
-        this.picked.set(null);
-        return;
-      }
-      // Same side twice: switch the pick to the new player.
-      this.picked.set({ shift, id });
-      return;
-    }
-    // Wrong head-count: a single tap fixes it directly.
-    if ((!on && s.length < this.onCourt()) || (on && s.length > this.onCourt())) {
-      this.picked.set(null);
-      this.toggle.emit({ shift, id });
-      return;
-    }
-    this.picked.set({ shift, id });
-  }
 
   readonly visible = computed(() => this.shifts().map((_, i) => i).filter(i => i >= this.fromIndex()));
 

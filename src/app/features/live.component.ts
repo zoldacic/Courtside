@@ -119,8 +119,7 @@ const EVEN_MS = 30_000;
             [switchIndex]="switchIdx()" (switchNow)="store.switchNow()"
             [lockedCount]="lockedLive()" (lock)="store.lockGameShift($event)" (unlock)="store.unlockGameShift($event)"
             [starts]="g.plan.starts ?? null" [periods]="g.settings.periods"
-            (toggle)="store.toggleGamePlanCell($event.shift, $event.id)"
-            (swap)="store.swapGamePlan($event.shift, $event.outId, $event.inId)" />
+            (toggle)="store.toggleGamePlanCell($event.shift, $event.id)" />
         }
       </section>
     } @else if (!g.plan) {

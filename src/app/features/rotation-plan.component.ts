@@ -82,8 +82,7 @@ import { DEFAULT_SUBS_PER_SHIFT, badShifts, defaultShiftsPerPeriod, planFits, pl
           <app-shift-list [shifts]="m.plan.shifts" [shiftsPerPeriod]="m.plan.shiftsPerPeriod" [periodMinutes]="settings().periodMinutes"
             [onCourt]="settings().onCourt" [players]="rows()" [lockedCount]="m.plan.locked ?? 0"
             (lock)="store.lockMatchShift(m.id, $event, playerIds(), settings())" (unlock)="store.unlockMatchShift(m.id, $event)"
-            (toggle)="store.toggleMatchPlanCell(m.id, $event.shift, $event.id)"
-            (swap)="store.swapMatchPlan(m.id, $event.shift, $event.outId, $event.inId)" />
+            (toggle)="store.toggleMatchPlanCell(m.id, $event.shift, $event.id)" />
         } @else {
           <div class="plan-scroll">
             <table class="plan-grid">

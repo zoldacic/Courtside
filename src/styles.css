@@ -672,10 +672,6 @@ app-rotation-plan { display: block; }
 .suggest ul { grid-template-columns: minmax(0, 1fr); }
 .suggest li { min-width: 0; }
 .suggest li .primary { flex: none; }
-.pchip.picked { outline: 3px solid var(--due); outline-offset: 2px; }
-.pchip.on.picked { background: var(--brand-deep); }
-.pick-hint { margin: 8px 0 0; font-size: 0.85rem; font-weight: 700; color: var(--due); display: flex; gap: 8px; align-items: baseline; flex-wrap: wrap; }
-.pick-hint .link { padding: 0; min-height: 0; }
 .plan-steppers { margin: 6px 0 10px; }
 .plan-steppers .plan-stepper { margin: 0; }
 .plan-steppers .stepper-row { justify-content: space-between; }
